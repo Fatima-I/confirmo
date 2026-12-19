@@ -1,0 +1,102 @@
+const en = {
+  common: {
+    back: 'Back',
+    close: 'Close',
+    copied: 'Copied',
+    copy: 'Copy',
+    dismiss: 'Dismiss',
+    loading: 'Loading…',
+    retry: 'Try again',
+    route: 'Route',
+    total: 'TOTAL',
+    rupees: 'Rs',
+  },
+  nav: {
+    home: 'Home',
+    language: 'Language',
+  },
+  language: {
+    english: 'English',
+    urdu: 'اردو',
+  },
+  landing: {
+    eyebrow: 'A clearer way to take orders',
+    title: 'From DM to confirmed order.',
+    tagline: 'DM se order, pakka order.',
+    description: 'Turn a message into a neat order link. Your customer checks the details and confirms — no account needed.',
+    stamp: 'ORDER READY',
+    receiptLabel: 'SHOP RECEIPT',
+    receiptItem: 'Every detail in its place',
+    receiptDelivery: 'No more “what was the address?”',
+    tryDemo: 'Try live demo',
+    createOrder: 'Create an order link',
+    footnote: 'Made for small shops that sell in a chat.',
+  },
+  newOrder: {
+    title: 'Create an order link',
+    status: 'This order form is being built.',
+  },
+  sellerBoard: {
+    title: 'Your order board',
+    status: 'Your order board is being built.',
+  },
+  customerOrder: {
+    title: 'Review your order',
+    status: 'Your order details are being prepared.',
+  },
+  rider: {
+    title: 'Delivery details',
+    status: 'Your delivery page is being built.',
+  },
+  demo: {
+    title: 'See how it works',
+    status: 'The live demo is being prepared.',
+  },
+  stub: {
+    beingBuilt: 'This page is being built.',
+  },
+  status: {
+    seller: {
+      waiting: 'Waiting for customer',
+      confirmed: 'Confirmed',
+      dispatched: 'On the way',
+      delivered: 'Delivered',
+      cancelled: 'Cancelled',
+      expired: 'Link expired',
+      refused: 'Refused',
+      unreachable: 'Could not reach',
+    },
+    customer: {
+      waiting: 'Waiting for your confirmation',
+      confirmed: 'Order confirmed',
+      dispatched: 'Your order is on the way',
+      delivered: 'Order delivered',
+      cancelled: 'Order cancelled',
+      expired: 'This link has expired',
+      refused: 'Delivery was refused',
+      unreachable: 'The rider could not reach you',
+    },
+  },
+  errors: {
+    invalid_secret: 'This seller link is not valid. Check the link and try again.',
+    order_not_found: 'We could not find this order.',
+    order_expired: 'This order link has expired.',
+    invalid_transition: 'This order cannot move to that status.',
+    validation_failed: 'Please check the details and try again.',
+    rider_link_invalid: 'This delivery link is no longer valid.',
+    pin_wrong: 'That PIN is not correct.',
+    not_allowed: 'You do not have permission to do that.',
+    network: 'Could not connect. Check your internet and try again.',
+    unknown: 'Something went wrong. Please try again.',
+    supabaseMissing: 'Add your Supabase URL and anon key to .env.local, then restart the app.',
+  },
+  notFound: {
+    code: '404',
+    eyebrow: '404 / NOT FOUND',
+    title: 'This page is not in the ledger.',
+    description: 'The link may be old, or the page may have moved.',
+    home: 'Back to the home page',
+  },
+} as const
+
+export default en

@@ -1,0 +1,323 @@
+export type Lang = 'en' | 'ur'
+
+export type OrderStatus =
+  | 'waiting'
+  | 'confirmed'
+  | 'dispatched'
+  | 'delivered'
+  | 'cancelled'
+  | 'expired'
+  | 'refused'
+  | 'unreachable'
+
+export type PaymentMethod = 'cod' | 'advance'
+
+export type ApiErrorCode =
+  | 'invalid_secret'
+  | 'order_not_found'
+  | 'order_expired'
+  | 'invalid_transition'
+  | 'validation_failed'
+  | 'rider_link_invalid'
+  | 'pin_wrong'
+  | 'not_allowed'
+  | 'network'
+  | 'unknown'
+
+export interface PaymentDetails {
+  jazzcash?: string | null
+  easypaisa?: string | null
+  bank_name?: string | null
+  bank_account?: string | null
+  account_title?: string | null
+}
+
+export interface Shop {
+  id: string
+  name: string
+  color: string
+  logo: string | null
+  whatsapp: string
+  payment: PaymentDetails
+  language: Lang
+  default_expiry_hours: number
+  is_demo: boolean
+  created_at: string
+}
+
+export interface OrderItemInput {
+  name: string
+  option?: string | null
+  quantity: number
+  unit_price: number
+}
+
+export interface OrderItem extends OrderItemInput {
+  id?: string
+  order_id?: string
+  position: number
+}
+
+export interface OrderEvent {
+  id?: number
+  order_id?: string
+  status: OrderStatus
+  actor?: 'seller' | 'customer' | 'rider' | 'system'
+  note: string | null
+  courier: string | null
+  tracking_number: string | null
+  created_at: string
+}
+
+export interface OrderRecord {
+  id: string
+  code: string
+  shop_id: string
+  status: OrderStatus
+  lang: Lang
+  customer_name: string | null
+  customer_phone: string | null
+  city: string | null
+  area: string | null
+  address: string | null
+  landmark: string | null
+  lat: number | null
+  lng: number | null
+  payment_method: PaymentMethod | null
+  payment_screenshot: string | null
+  consented: boolean
+  subtotal: number
+  delivery_fee: number
+  discount: number
+  total: number
+  expires_at: string
+  confirmed_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface SellerOrder extends Omit<OrderRecord, 'shop_id' | 'payment_screenshot' | 'consented' | 'subtotal' | 'delivery_fee' | 'discount' | 'address' | 'landmark' | 'lat' | 'lng'> {
+  has_screenshot: boolean
+  repeat_count: number
+  items: OrderItem[]
+}
+
+export interface SellerOrderDetail extends OrderRecord {
+  items: OrderItem[]
+  has_screenshot: boolean
+  events: OrderEvent[]
+  private_note: string | null
+  rider_token: string | null
+}
+
+export interface PublicShop {
+  name: string
+  logo: string | null
+  color: string
+  whatsapp: string
+  payment: PaymentDetails
+  language: Lang
+}
+
+export interface PublicOrder {
+  code: string
+  status: OrderStatus
+  items: OrderItem[]
+  subtotal: number
+  delivery_fee: number
+  discount: number
+  total: number
+  lang: Lang
+  expires_at: string
+  customer_name: string | null
+  customer_phone: string | null
+  city: string | null
+  area: string | null
+  address: string | null
+  landmark: string | null
+  lat: number | null
+  lng: number | null
+  payment_method: PaymentMethod | null
+  consented: boolean
+  has_screenshot: boolean
+  events: OrderEvent[]
+  shop: PublicShop
+}
+
+export interface RiderOrder {
+  code: string
+  status: OrderStatus
+  customer_name: string | null
+  customer_phone: string | null
+  city: string | null
+  area: string | null
+  address: string | null
+  landmark: string | null
+  lat: number | null
+  lng: number | null
+  payment_method: PaymentMethod | null
+  cod_amount: number
+  shop_name: string
+}
+
+export interface CreateShopArgs {
+  name: string
+  color: string
+  logo: string | null
+  whatsapp: string
+  payment: PaymentDetails
+  language: Lang
+  expiry_hours: number
+}
+
+export interface SellerSecretArgs {
+  secret: string
+}
+
+export interface SellerUpdateShopArgs extends SellerSecretArgs {
+  patch: Partial<Omit<Pick<Shop, 'name' | 'color' | 'logo' | 'whatsapp' | 'payment' | 'language' | 'default_expiry_hours'>, 'payment'>> & {
+    payment?: PaymentDetails | null
+  }
+}
+
+export interface SellerSetPinArgs extends SellerSecretArgs {
+  pin: string | null
+}
+
+export interface SellerVerifyPinArgs extends SellerSecretArgs {
+  pin: string
+}
+
+export interface SellerCreateOrderArgs extends SellerSecretArgs {
+  items: OrderItemInput[]
+  delivery_fee: number
+  discount: number
+  expiry_hours?: number | null
+  customer_phone?: string | null
+  lang?: Lang | null
+}
+
+export interface SellerListOrdersArgs extends SellerSecretArgs {
+  search?: string | null
+}
+
+export interface SellerOrderArgs extends SellerSecretArgs {
+  order_id: string
+}
+
+export interface SellerUpdateStatusArgs extends SellerOrderArgs {
+  status: OrderStatus
+  note?: string | null
+  courier?: string | null
+  tracking_number?: string | null
+}
+
+export interface SellerSetCustomerNoteArgs extends SellerSecretArgs {
+  phone: string
+  note: string
+}
+
+export interface CustomerConfirmOrderArgs {
+  order_id: string
+  name: string
+  phone: string
+  city: string
+  area: string
+  address: string
+  landmark: string | null
+  lat: number | null
+  lng: number | null
+  payment_method: PaymentMethod
+  screenshot: string | null
+  consented: boolean
+  lang: Lang
+}
+
+export interface CustomerCancelOrderArgs {
+  order_id: string
+  note?: string | null
+}
+
+export interface RiderTokenArgs {
+  token: string
+}
+
+export interface RiderSetOutcomeArgs extends RiderTokenArgs {
+  outcome: 'delivered' | 'unreachable' | 'refused'
+  note?: string | null
+}
+
+export interface CreateShopResult {
+  secret: string
+  shop: Shop
+}
+
+export interface SecretResult {
+  secret: string
+}
+
+export interface OkResult {
+  ok: true
+}
+
+export interface DeletedResult {
+  deleted: true
+}
+
+export interface CreateOrderResult {
+  order_id: string
+  code: string
+}
+
+export interface OrderStatusResult {
+  order_id: string
+  status: OrderStatus
+}
+
+export interface TodayStats {
+  orders_today: number
+  confirmed_value_today: number
+  pending_cod: number
+}
+
+export interface CustomerNoteResult {
+  phone: string
+  note: string
+}
+
+export interface RiderLinkResult {
+  token: string
+}
+
+export interface DemoSessionResult {
+  secret: string
+  waiting_order_id: string
+}
+
+export interface RpcDefinitions {
+  create_shop: { args: CreateShopArgs; result: CreateShopResult }
+  seller_get_shop: { args: SellerSecretArgs; result: Shop }
+  seller_update_shop: { args: SellerUpdateShopArgs; result: Shop }
+  seller_reset_secret: { args: SellerSecretArgs; result: SecretResult }
+  seller_set_pin: { args: SellerSetPinArgs; result: OkResult }
+  seller_verify_pin: { args: SellerVerifyPinArgs; result: boolean }
+  seller_delete_shop: { args: SellerSecretArgs; result: DeletedResult }
+  seller_create_order: { args: SellerCreateOrderArgs; result: CreateOrderResult }
+  seller_list_orders: { args: SellerListOrdersArgs; result: SellerOrder[] }
+  seller_get_order: { args: SellerOrderArgs; result: SellerOrderDetail }
+  seller_update_status: { args: SellerUpdateStatusArgs; result: OrderStatusResult }
+  seller_delete_order: { args: SellerOrderArgs; result: DeletedResult }
+  seller_today_stats: { args: SellerSecretArgs; result: TodayStats }
+  seller_set_customer_note: { args: SellerSetCustomerNoteArgs; result: CustomerNoteResult }
+  seller_create_rider_link: { args: SellerOrderArgs; result: RiderLinkResult }
+  get_order_public: { args: { order_id: string }; result: PublicOrder }
+  customer_confirm_order: { args: CustomerConfirmOrderArgs; result: PublicOrder }
+  customer_cancel_order: { args: CustomerCancelOrderArgs; result: PublicOrder }
+  rider_get_order: { args: RiderTokenArgs; result: RiderOrder }
+  rider_set_outcome: { args: RiderSetOutcomeArgs; result: OrderStatusResult }
+  demo_create_session: { args: Record<string, never>; result: DemoSessionResult }
+}
+
+export type RpcName = keyof RpcDefinitions
+export type RpcArgs<Name extends RpcName> = RpcDefinitions[Name]['args']
+export type RpcResult<Name extends RpcName> = RpcDefinitions[Name]['result']
