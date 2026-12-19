@@ -568,7 +568,7 @@ export function NewOrder() {
             {t('newOrder.tryExample')}
           </Button>
 
-          <details className="order-builder__options">
+          <details className="order-builder__options" open>
             <summary>{t('newOrder.moreOptions')}</summary>
             <div className="order-builder__option-fields">
               <Field
