@@ -34,6 +34,7 @@ export interface PaymentDetails {
 
 export interface Shop {
   id: string
+  signal_key: string
   name: string
   color: string
   logo: string | null
@@ -120,6 +121,7 @@ export interface PublicShop {
 }
 
 export interface PublicOrder {
+  signal_key: string
   code: string
   status: OrderStatus
   items: OrderItem[]

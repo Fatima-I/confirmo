@@ -12,6 +12,9 @@ if (!url || !anonKey) {
 const client = createClient(url, anonKey)
 let sellerSecret
 let demoSecret
+let sellerShopId
+let shopSignalKey
+const createdEntityIds = new Set()
 
 async function step(name, run) {
   try {
@@ -50,6 +53,10 @@ async function runSmoke() {
     sellerSecret = result.secret
     assert.equal(typeof result.secret, 'string')
     assert.ok(result.shop?.id)
+    assert.equal(typeof result.shop.signal_key, 'string')
+    sellerShopId = result.shop.id
+    shopSignalKey = result.shop.signal_key
+    createdEntityIds.add(sellerShopId)
     return result
   })
 
@@ -68,6 +75,7 @@ async function runSmoke() {
     })
     assert.ok(result.order_id)
     assert.ok(result.code)
+    createdEntityIds.add(result.order_id)
     return result
   })
 
@@ -75,6 +83,7 @@ async function runSmoke() {
     const result = await rpc('get_order_public', { order_id: createdOrder.order_id })
     assert.equal(result.status, 'waiting')
     assert.equal(result.items.length, 2)
+    assert.equal(typeof result.signal_key, 'string')
     assert.equal('shop_id' in result, false)
     assert.equal('secret' in result, false)
     return result
@@ -153,6 +162,13 @@ async function runSmoke() {
     demoSecret = result.secret
     assert.ok(result.secret)
     assert.ok(result.waiting_order_id)
+    createdEntityIds.add(result.waiting_order_id)
+    const [demoShop, demoOrders] = await Promise.all([
+      rpc('seller_get_shop', { secret: demoSecret }),
+      rpc('seller_list_orders', { secret: demoSecret }),
+    ])
+    createdEntityIds.add(demoShop.id)
+    for (const order of demoOrders) createdEntityIds.add(order.id)
   })
 
   await step('reject invalid delivered-to-dispatched transition', async () => {
@@ -182,15 +198,27 @@ async function runSmoke() {
     })
   }
 
-  await step('privacy: order_signals exposes only signal columns', async () => {
+  await step('privacy: signals exposes only signal keys', async () => {
     const { data, error } = await client
-      .from('order_signals')
+      .from('signals')
       .select('*')
-      .eq('order_id', createdOrder.order_id)
-      .limit(1)
+      .in('key', [shopSignalKey, publicOrder.signal_key])
     assert.ifError(error)
-    assert.ok(Array.isArray(data) && data.length === 1)
-    assert.deepEqual(Object.keys(data[0]).sort(), ['bumped_at', 'order_id', 'shop_id'])
+    assert.ok(Array.isArray(data) && data.length > 0)
+    const returnedKeys = new Set()
+    for (const row of data) {
+      assert.deepEqual(Object.keys(row).sort(), ['bumped_at', 'key'])
+      assert.ok(!createdEntityIds.has(row.key), `signal key leaked an entity id: ${row.key}`)
+      returnedKeys.add(row.key)
+    }
+    for (const key of new Set([shopSignalKey, publicOrder.signal_key])) {
+      assert.ok(returnedKeys.has(key), `missing public signal key ${key}`)
+    }
+  })
+
+  await step('privacy: retired order_signals table is unavailable', async () => {
+    const { error } = await client.from('order_signals').select('*').limit(1)
+    assert.ok(error, 'order_signals unexpectedly remains readable')
   })
 }
 

@@ -148,6 +148,7 @@ begin
 
   return jsonb_build_object(
     'code', v_order.code,
+    'signal_key', v_order.signal_key,
     'status', v_order.status,
     'items', v_items,
     'subtotal', v_order.subtotal,
@@ -256,6 +257,7 @@ begin
     'secret', v_secret,
     'shop', jsonb_build_object(
       'id', v_shop.id,
+      'signal_key', v_shop.signal_key,
       'name', v_shop.name,
       'color', v_shop.color,
       'logo', v_shop.logo,
@@ -294,6 +296,7 @@ begin
 
   return jsonb_build_object(
     'id', v_shop.id,
+      'signal_key', v_shop.signal_key,
     'name', v_shop.name,
     'color', v_shop.color,
     'logo', v_shop.logo,
@@ -438,6 +441,7 @@ begin
 
   return jsonb_build_object(
     'id', v_shop.id,
+      'signal_key', v_shop.signal_key,
     'name', v_shop.name,
     'color', v_shop.color,
     'logo', v_shop.logo,
@@ -1508,6 +1512,9 @@ begin
 
   delete from public.orders as o
     where o.created_at < now() - interval '90 days';
+
+  delete from public.signals as sg
+    where sg.bumped_at < now() - interval '90 days';
 
   v_secret := encode(gen_random_bytes(18), 'hex');
 
