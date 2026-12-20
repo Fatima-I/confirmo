@@ -61,7 +61,8 @@ export function SellerLinkSettings() {
   }
 
   const copyNew = async () => {
-    showToast(await copyText(sellerLinkFor(secret)) ? t('common.copied') : t('newOrder.copyFailed'))
+    const copied = await copyText(sellerLinkFor(secret))
+    showToast(copied ? t('common.copied') : t('newOrder.copyFailed'), copied ? 'success' : 'error')
   }
 
   return (

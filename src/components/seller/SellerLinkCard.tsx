@@ -29,7 +29,7 @@ export function SellerLinkCard({ className = '', onSavedChange, saved, secret, w
   const handleCopy = async () => {
     const copied = await copyText(sellerLink)
     setCopyFailed(!copied)
-    if (copied) showToast(t('common.copied'))
+    if (copied) showToast(t('common.copied'), 'success')
   }
 
   const handleSaved = (nextSaved: boolean) => {
@@ -39,7 +39,7 @@ export function SellerLinkCard({ className = '', onSavedChange, saved, secret, w
     }
     setStorageFailed(false)
     onSavedChange(nextSaved)
-    if (nextSaved) showToast(t('newOrder.savedSellerLinkToast'))
+    if (nextSaved) showToast(t('newOrder.savedSellerLinkToast'), 'success')
   }
 
   return (

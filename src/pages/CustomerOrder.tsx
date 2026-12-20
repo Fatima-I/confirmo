@@ -21,7 +21,9 @@ import {
   ApiError,
 } from '../lib/api.ts'
 import { shopTextColour } from '../lib/color.ts'
+import { customerNotificationFor, type SeenOrderState } from '../lib/customerNotify.ts'
 import { isEmbedded } from '../lib/embed.ts'
+import { enable, isEnabled, isSupported, notify, permission } from '../lib/notify.ts'
 import { findCourier } from '../lib/couriers.ts'
 import { formatDateTime, relativeTime } from '../lib/format.ts'
 import { acceptedMethods, advanceAmount, balanceAmount, orderPaymentSplit } from '../lib/payment.ts'
@@ -307,6 +309,20 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
   }, [orderId, setLang])
 
   const { data, error, lastUpdated, loading, reload } = useLiveRefresh(loadOrder, signalKey)
+  const [notifyOn, setNotifyOn] = useState(isEnabled)
+  const [notifyBlocked, setNotifyBlocked] = useState(() => permission() === 'denied')
+  const [enablingNotify, setEnablingNotify] = useState(false)
+  const seenRef = useRef<SeenOrderState | null>(null)
+
+  // Tell a customer who looked away (hidden tab) when the shop accepts, dispatches, delivers or cancels.
+  useEffect(() => {
+    if (!data) return
+    const previous = seenRef.current
+    seenRef.current = { status: data.status, accepted: data.accepted }
+    if (!previous || !notifyOn) return
+    const message = customerNotificationFor(previous, data, orderId)
+    if (message) notify(message)
+  }, [data, notifyOn, orderId])
   const order = orderOverride ?? data
   const activeStatus: OrderStatus | null = forceExpired ? 'expired' : order?.status ?? null
   const showsPakka = activeStatus === 'confirmed' && order?.accepted === true
@@ -430,6 +446,15 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
     }
   }
 
+  const turnOnNotifications = async () => {
+    setEnablingNotify(true)
+    const result = await enable()
+    setEnablingNotify(false)
+    setNotifyOn(result === 'granted')
+    setNotifyBlocked(result === 'denied')
+    if (result === 'granted') showToast(t('customerOrder.notifyOn', { shop: order.shop.name }), 'success')
+  }
+
   const markTouched = (field: FieldName) => setTouched((current) => ({ ...current, [field]: true }))
 
   const requestLocation = () => {
@@ -483,8 +508,8 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
   }
 
   const handleCopy = async (text: string, successMessage = t('common.copied')) => {
-    if (await copyText(text)) showToast(successMessage)
-    else showToast(t('customerOrder.copyFailed'))
+    if (await copyText(text)) showToast(successMessage, 'success')
+    else showToast(t('customerOrder.copyFailed'), 'error')
   }
 
   const cancelOrder = async () => {
@@ -517,7 +542,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
       try {
         await navigator.share({ title: t('customerOrder.shareTitle', { code: order.code }), url: window.location.href })
       } catch (reason) {
-        if (reason instanceof Error && reason.name !== 'AbortError') showToast(t('customerOrder.shareFailed'))
+        if (reason instanceof Error && reason.name !== 'AbortError') showToast(t('customerOrder.shareFailed'), 'error')
       }
     } else {
       await handleCopy(window.location.href)
@@ -542,7 +567,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
       payment: paymentLine,
     }).trim()
     const link = buildWaLink(order.shop.whatsapp, message)
-    if (!link) showToast(t('errors.unknown'))
+    if (!link) showToast(t('errors.unknown'), 'error')
     // A framed page cannot show WhatsApp, so the demo opens it in a new tab, and only on this tap.
     else if (isEmbedded()) window.open(link, '_blank', 'noopener,noreferrer')
     else window.location.assign(link)
@@ -924,6 +949,15 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
                   {t('customerOrder.tellShop', { shop: order.shop.name })}
                 </Button>
                 <p>{t('customerOrder.confirmedWithoutWhatsApp', { shop: order.shop.name })}</p>
+              </section>
+            )}
+
+            {isSupported() && !notifyOn && !notifyBlocked
+              && ['confirmed', 'dispatched', 'refused', 'unreachable'].includes(order.status) && (
+              <section className="customer-order__notify">
+                <Button loading={enablingNotify} onClick={() => void turnOnNotifications()} type="button" variant="ghost">
+                  {t('customerOrder.notifyMe', { shop: order.shop.name })}
+                </Button>
               </section>
             )}
 

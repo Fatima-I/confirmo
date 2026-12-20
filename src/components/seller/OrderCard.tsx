@@ -15,6 +15,8 @@ interface OrderCardProps {
   now: number
   highlighted: boolean
   onOpen: (orderId: string) => void
+  /** 'row' is the compact line of the desktop list view. */
+  layout?: 'card' | 'row'
 }
 
 const COUNTDOWN_KEYS: Record<'days' | 'hours' | 'minutes', TranslationKey> = {
@@ -23,7 +25,60 @@ const COUNTDOWN_KEYS: Record<'days' | 'hours' | 'minutes', TranslationKey> = {
   minutes: 'sellerBoard.expiresInMinutes',
 }
 
-export function OrderCard({ highlighted, now, onOpen, order }: OrderCardProps) {
+function OrderRow({ highlighted, now, onOpen, order }: Omit<OrderCardProps, 'layout'>) {
+  const t = useT()
+  const { lang } = useLang()
+  const split = orderPaymentSplit(order)
+  const name = order.customer_name?.trim()
+  const needsOk = needsSellerOk(order)
+  const accepted = order.status === 'confirmed' && !needsOk
+
+  return (
+    <button
+      className={`order-row order-row--${order.status}${needsOk ? ' order-row--needs-ok' : ''}${highlighted ? ' order-card--highlight' : ''}`}
+      onClick={() => onOpen(order.id)}
+      type="button"
+    >
+      <Ltr className="order-row__code">{order.code}</Ltr>
+      <span className={`order-row__customer${name ? '' : ' order-row__muted'}`} dir="auto">
+        {name || t('sellerBoard.waitingForCustomer')}
+      </span>
+      <span className={`order-row__city${order.city ? '' : ' order-row__muted'}`} dir="auto">
+        {order.city || <span aria-label={t('sellerBoard.list.noCity')}>—</span>}
+      </span>
+      <Money amount={order.total} className="order-row__total" />
+      <span className="order-row__pay">
+        {split?.kind === 'cod' && <span className="chip">{t('sellerBoard.paymentCod')}</span>}
+        {split?.kind === 'advance' && (
+          <span className="chip chip--green">
+            <Template text={t('sellerBoard.paymentAdvance')} values={{ amount: <Money amount={split.advance} /> }} />
+          </span>
+        )}
+        {!split && <span className="order-row__muted" aria-label={t('sellerBoard.list.noPayment')}>—</span>}
+      </span>
+      <span className="order-row__status">
+        {needsOk ? (
+          <span className="chip chip--saffron chip--strong">{t('sellerBoard.needsOk')}</span>
+        ) : (
+          <span>{t(`status.seller.${order.status}` as TranslationKey)}</span>
+        )}
+        {accepted && (
+          <span className="chip chip--accepted">
+            <Check aria-hidden="true" size={14} strokeWidth={1.75} />
+            {t('sellerBoard.acceptedMark')}
+          </span>
+        )}
+      </span>
+      <time className="order-row__time" dateTime={order.created_at}>{relativeTime(order.created_at, new Date(now), lang)}</time>
+    </button>
+  )
+}
+
+export function OrderCard({ layout = 'card', ...props }: OrderCardProps) {
+  return layout === 'row' ? <OrderRow {...props} /> : <OrderCardBlock {...props} />
+}
+
+function OrderCardBlock({ highlighted, now, onOpen, order }: Omit<OrderCardProps, 'layout'>) {
   const t = useT()
   const { lang } = useLang()
   const count = itemCount(order)

@@ -196,6 +196,26 @@ async function runSmoke() {
     return result
   })
 
+  await step('rider link shows the amount to collect (total minus advance)', async () => {
+    const [riderOrder, sellerOrder] = await Promise.all([
+      rpc('rider_get_order', { token: riderLink.token }),
+      rpc('seller_get_order', { secret: sellerSecret, order_id: createdOrder.order_id }),
+    ])
+    assert.equal(riderOrder.code, publicOrder.code)
+    assert.equal(riderOrder.status, 'dispatched')
+    assert.equal(riderOrder.cod_amount, sellerOrder.total - sellerOrder.advance_due)
+    assert.ok(riderOrder.address, 'rider sees the delivery address')
+  })
+
+  await step('creating the rider link again reuses the same token', async () => {
+    const again = await rpc('seller_create_rider_link', { secret: sellerSecret, order_id: createdOrder.order_id })
+    assert.equal(again.token, riderLink.token)
+  })
+
+  await step('made-up rider token fails with rider_link_invalid', async () => {
+    await expectRpcError('rider_get_order', { token: 'not-a-real-token-0000000000000000' }, 'rider_link_invalid')
+  })
+
   await step('rider reads delivery and marks delivered', async () => {
     const riderOrder = await rpc('rider_get_order', { token: riderLink.token })
     assert.equal(riderOrder.code, publicOrder.code)

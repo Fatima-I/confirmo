@@ -124,7 +124,7 @@ export function NewOrderPage() {
   const handleCopy = async (value: string, successMessage: string) => {
     const copied = await copyText(value)
     setCopyFailed(!copied)
-    if (copied) showToast(successMessage)
+    if (copied) showToast(successMessage, 'success')
   }
 
   const orderLink = createdOrder

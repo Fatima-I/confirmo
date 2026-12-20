@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import en from './en.ts'
-import ur from './ur.ts'
 import { LanguageContext } from './LanguageContext.ts'
 import type { LanguageContextValue } from './LanguageContext.ts'
-import type { Lang, TranslationKey } from './types.ts'
+import { translate } from './translate.ts'
+import type { Lang } from './types.ts'
 
-type Dictionary = typeof en | typeof ur
-const dictionaries: Record<Lang, Dictionary> = { en, ur }
 const LANGUAGE_KEY = 'confirmo.lang'
 
 function getInitialLanguage(): Lang {
@@ -15,20 +12,6 @@ function getInitialLanguage(): Lang {
   } catch {
     return 'en'
   }
-}
-
-function resolveString(dictionary: Dictionary, key: TranslationKey): string {
-  let value: unknown = dictionary
-  for (const part of key.split('.')) {
-    if (typeof value !== 'object' || value === null || !(part in value)) {
-      throw new Error(`Missing translation key: ${key}`)
-    }
-    value = value[part as keyof typeof value]
-  }
-  if (typeof value !== 'string') {
-    throw new Error(`Translation key is not a string: ${key}`)
-  }
-  return value
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
@@ -58,10 +41,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const value = useMemo<LanguageContextValue>(() => ({
     lang,
     setLang,
-    t: (key, values = {}) => resolveString(dictionaries[lang], key).replace(
-      /\{(\w+)\}/g,
-      (match, name: string) => String(values[name] ?? match),
-    ),
+    t: (key, values = {}) => translate(lang, key, values),
   }), [lang])
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>

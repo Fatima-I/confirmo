@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { MapPin, MessageCircle, Phone, X } from 'lucide-react'
 import { Button } from '../ui/Button.tsx'
 import { Divider } from '../ui/Divider.tsx'
+import { RiderTools } from './RiderTools.tsx'
 import { ErrorState } from '../ui/ErrorState.tsx'
 import { Field } from '../ui/Field.tsx'
 import { LoadingState } from '../ui/LoadingState.tsx'
@@ -239,7 +240,7 @@ export function OrderDetailPanel({
       setAcceptNote('')
       reloadDetail()
       onChanged()
-      showToast(t('sellerBoard.check.acceptedToast', { code: order.code }))
+      showToast(t('sellerBoard.check.acceptedToast', { code: order.code }), 'success')
       tellAfterChange(waWindow, tellTarget('accepted', { paidAdvance }))
     } catch (error) {
       waWindow?.close()
@@ -318,12 +319,12 @@ export function OrderDetailPanel({
     setActionError(null)
     try {
       await sellerDeleteOrder({ secret, order_id: order.id })
-      showToast(t('sellerBoard.detail.deleted'))
+      showToast(t('sellerBoard.detail.deleted'), 'success')
       onDeleted()
     } catch (error) {
       const code = errorCode(error)
       if (code === 'order_not_found') {
-        showToast(t('sellerBoard.detail.deleted'))
+        showToast(t('sellerBoard.detail.deleted'), 'success')
         onDeleted()
         return
       }
@@ -345,7 +346,8 @@ export function OrderDetailPanel({
   }
 
   const copyWithToast = async (text: string, success: TranslationKey) => {
-    showToast(t(await copyText(text) ? success : 'sellerBoard.detail.copyFailed'))
+    const copied = await copyText(text)
+    showToast(t(copied ? success : 'sellerBoard.detail.copyFailed'), copied ? 'success' : 'error')
   }
 
   const courierDetails = [
@@ -761,6 +763,10 @@ export function OrderDetailPanel({
         )}
 
         {actionError && !needsOk && <p className="order-detail__error" role="alert">{actionError}</p>}
+
+        {((status === 'confirmed' && !needsOk) || status === 'dispatched' || status === 'unreachable') && (
+          <RiderTools code={order.code} orderId={order.id} />
+        )}
 
         <section className="order-detail__section" aria-labelledby="detail-timeline">
           <h3 id="detail-timeline">{t('sellerBoard.detail.timeline')}</h3>

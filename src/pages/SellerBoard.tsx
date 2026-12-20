@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, X } from 'lucide-react'
+import { BellRing, Search, X } from 'lucide-react'
 import { OrderCard } from '../components/seller/OrderCard.tsx'
 import { OrderDetailPanel } from '../components/seller/OrderDetailPanel.tsx'
 import { SellerLinkCard } from '../components/seller/SellerLinkCard.tsx'
@@ -8,17 +8,41 @@ import { TellCustomerSheet } from '../components/seller/TellCustomerSheet.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { ErrorState } from '../components/ui/ErrorState.tsx'
 import { Money } from '../components/ui/Money.tsx'
+import { useToast } from '../components/ui/useToast.ts'
+import { useMediaQuery } from '../hooks/useMediaQuery.ts'
 import { useNow } from '../hooks/useNow.ts'
 import { useSeller } from '../hooks/useSeller.ts'
 import { useLang, useT } from '../i18n/hooks.ts'
 import type { TranslationKey } from '../i18n/types.ts'
-import { BOARD_COLUMNS, filterOrders, groupByColumn, type BoardColumn } from '../lib/board.ts'
+import {
+  BOARD_COLUMNS,
+  LIST_FILTERS,
+  countByListFilter,
+  filterOrders,
+  groupByColumn,
+  matchesListFilter,
+  newestFirst,
+  type BoardColumn,
+  type ListFilter,
+} from '../lib/board.ts'
+import { getBoardView, setBoardView, type BoardView } from '../lib/boardView.ts'
+import { dismissPrompt, enable, isSupported, permission, wasAsked } from '../lib/notify.ts'
 import { isEmbedded } from '../lib/embed.ts'
 import { relativeTime } from '../lib/format.ts'
 import type { TellCustomerTarget } from '../lib/sellerMessages.ts'
 import { hideLinkBannerForSession, isLinkBannerHidden, sellerPagePath } from '../lib/sellerSession.ts'
 
 const SEARCH_DEBOUNCE_MS = 250
+
+const LIST_FILTER_LABELS: Record<ListFilter, TranslationKey> = {
+  all: 'sellerBoard.list.all',
+  needsOk: 'sellerBoard.list.needsOk',
+  waiting: 'sellerBoard.list.waiting',
+  confirmed: 'sellerBoard.list.confirmed',
+  dispatched: 'sellerBoard.list.dispatched',
+  delivered: 'sellerBoard.list.delivered',
+  closed: 'sellerBoard.list.closed',
+}
 
 export function BoardSkeleton() {
   const t = useT()
@@ -60,6 +84,13 @@ export function SellerBoard() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tell, setTell] = useState<{ target: TellCustomerTarget; statusChange: boolean } | null>(null)
   const [bannerHidden, setBannerHidden] = useState(isLinkBannerHidden)
+  const showToast = useToast()
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
+  const [view, setView] = useState<BoardView>(getBoardView)
+  const [listFilter, setListFilter] = useState<ListFilter>('all')
+  // Asked once per device, only where browser notifications work and the browser has not decided yet.
+  const [notifyPrompt, setNotifyPrompt] = useState(() => isSupported() && permission() === 'default' && !wasAsked())
+  const [enablingNotify, setEnablingNotify] = useState(false)
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS)
@@ -68,6 +99,13 @@ export function SellerBoard() {
 
   const orders = useMemo(() => filterOrders(allOrders ?? [], search), [allOrders, search])
   const groups = useMemo(() => groupByColumn(orders), [orders])
+  const listCounts = useMemo(() => countByListFilter(orders), [orders])
+  const listOrders = useMemo(
+    () => newestFirst(orders.filter((order) => matchesListFilter(order, listFilter))),
+    [listFilter, orders],
+  )
+  // Phones always keep the column tabs; the list view is a desktop layout.
+  const showList = isDesktop && view === 'list'
   const currentColumn: BoardColumn = activeColumn ?? (groups.confirmed.length ? 'confirmed' : 'waiting')
   const selectedVersion = selectedId ? (allOrders ?? []).find((order) => order.id === selectedId)?.updated_at ?? null : null
   const newOrderPath = sellerPagePath(secret, 'new')
@@ -85,6 +123,24 @@ export function SellerBoard() {
     const column = BOARD_COLUMNS[nextIndex]
     setActiveColumn(column)
     document.getElementById(`board-tab-${column}`)?.focus()
+  }
+
+  const chooseView = (next: BoardView) => {
+    setView(next)
+    setBoardView(next)
+  }
+
+  const turnOnNotifications = async () => {
+    setEnablingNotify(true)
+    const result = await enable()
+    setEnablingNotify(false)
+    setNotifyPrompt(false)
+    if (result === 'granted') {
+      showToast(t('notifications.enabledToast'), 'success')
+    } else {
+      dismissPrompt()
+      if (result === 'denied') showToast(t('notifications.blocked'), 'error')
+    }
   }
 
   const hasData = allOrders !== null && stats !== null
@@ -165,6 +221,52 @@ export function SellerBoard() {
             {searchEmpty ? (
               <p className="board-search__empty" role="status">{t('sellerBoard.searchEmpty', { query: search })}</p>
             ) : (
+              showList ? (
+                <section aria-label={t('sellerBoard.list.label')} className="order-list-view">
+                  <div aria-label={t('sellerBoard.list.filtersLabel')} className="list-filters" role="group">
+                    {LIST_FILTERS.map((filter) => (
+                      <button
+                        aria-pressed={listFilter === filter}
+                        className={`list-filter${filter === 'needsOk' ? ' list-filter--needs-ok' : ''}`}
+                        key={filter}
+                        onClick={() => setListFilter(filter)}
+                        type="button"
+                      >
+                        <span>{t(LIST_FILTER_LABELS[filter])}</span>
+                        <span className="list-filter__count">{listCounts[filter]}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {listOrders.length === 0 ? (
+                    <p className="order-list__empty" role="status">{t('sellerBoard.list.empty')}</p>
+                  ) : (
+                    <div className="order-list">
+                      <div aria-hidden="true" className="order-list__head">
+                        <span>{t('sellerBoard.list.code')}</span>
+                        <span>{t('sellerBoard.list.customer')}</span>
+                        <span>{t('sellerBoard.list.city')}</span>
+                        <span className="order-list__head-total">{t('sellerBoard.list.total')}</span>
+                        <span>{t('sellerBoard.list.payment')}</span>
+                        <span>{t('sellerBoard.list.status')}</span>
+                        <span>{t('sellerBoard.list.time')}</span>
+                      </div>
+                      <ul className="order-list__rows">
+                        {listOrders.map((order) => (
+                          <li key={order.id}>
+                            <OrderCard
+                              highlighted={highlighted.has(order.id)}
+                              layout="row"
+                              now={now}
+                              onOpen={setSelectedId}
+                              order={order}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </section>
+              ) : (
               <>
           <div className="board-tabs" role="tablist" aria-label={t('sellerBoard.columnsLabel')}>
             {BOARD_COLUMNS.map((column, index) => (
@@ -234,6 +336,7 @@ export function SellerBoard() {
           </div>
 
               </>
+              )
             )}
           </>
         )}
@@ -248,6 +351,13 @@ export function SellerBoard() {
           <h1 className="seller-page__title">{t('sellerBoard.title')}</h1>
           <p className="seller-page__subtitle">{subtitle}</p>
         </div>
+        <div className="seller-page__head-tools">
+        {isDesktop && hasData && !boardEmpty && (
+          <div aria-label={t('sellerBoard.viewLabel')} className="view-toggle" role="group">
+            <button aria-pressed={view === 'board'} onClick={() => chooseView('board')} type="button">{t('sellerBoard.viewBoard')}</button>
+            <button aria-pressed={view === 'list'} onClick={() => chooseView('list')} type="button">{t('sellerBoard.viewList')}</button>
+          </div>
+        )}
         {hasData && (
           <p className={`live-indicator${ordersError ? ' live-indicator--offline' : ''}`} aria-live="off">
             <span className="live-indicator__dot" aria-hidden="true" />
@@ -255,6 +365,7 @@ export function SellerBoard() {
             {lastUpdatedText && <span className="live-indicator__time">· {lastUpdatedText}</span>}
           </p>
         )}
+        </div>
       </div>
 
       {!isEmbedded() && !linkSaved && !bannerHidden && (
@@ -272,6 +383,27 @@ export function SellerBoard() {
           }}>
             {t('sellerBoard.hideBanner')}
           </Button>
+        </div>
+      )}
+
+      {notifyPrompt && (
+        <div aria-label={t('notifications.promptLabel')} className="notify-prompt" role="region">
+          <BellRing aria-hidden="true" className="notify-prompt__icon" size={20} strokeWidth={1.75} />
+          <p className="notify-prompt__text">{t('notifications.promptText')}</p>
+          <Button loading={enablingNotify} onClick={() => void turnOnNotifications()} variant="secondary">
+            {t('notifications.promptButton')}
+          </Button>
+          <button
+            aria-label={t('notifications.promptDismiss')}
+            className="icon-button notify-prompt__close"
+            onClick={() => {
+              dismissPrompt()
+              setNotifyPrompt(false)
+            }}
+            type="button"
+          >
+            <X aria-hidden="true" size={18} strokeWidth={1.75} />
+          </button>
         </div>
       )}
 

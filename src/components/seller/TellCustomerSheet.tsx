@@ -44,7 +44,7 @@ export function TellCustomerSheet({ offerAutoOpen, onAutoOpenEnabled, onClose, s
   const copyMessage = async () => {
     const copied = await copyText(message)
     setCopyFailed(!copied)
-    if (copied) showToast(t('newOrder.messageCopied'))
+    if (copied) showToast(t('newOrder.messageCopied'), 'success')
   }
 
   return (

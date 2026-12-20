@@ -69,6 +69,15 @@ export function setSellerSession(secret: string, shopName: string): boolean {
   return stored
 }
 
+export function riderLinkFor(token: string): string {
+  return `${window.location.origin}/r/${encodeURIComponent(token)}`
+}
+
+/** The printable A6 parcel slip of one order. */
+export function slipPagePath(secret: string, orderId: string): string {
+  return `/s/${encodeURIComponent(secret)}/slip/${encodeURIComponent(orderId)}`
+}
+
 export function sellerPagePath(secret: string, page: '' | 'new' | 'settings' = ''): string {
   const base = `/s/${encodeURIComponent(secret)}`
   return page ? `${base}/${page}` : base

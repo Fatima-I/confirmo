@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Outlet, useParams } from 'react-router-dom'
+import { Link, Outlet, useMatch, useParams } from 'react-router-dom'
 import { AppShell } from '../../components/layout/AppShell.tsx'
 import { PinGate } from '../../components/seller/PinGate.tsx'
 import { SellerNav } from '../../components/seller/SellerNav.tsx'
@@ -20,12 +20,21 @@ import {
   getSellerSecret,
   isPinUnlocked,
   isSellerLinkSaved,
+  sellerPagePath,
   setSellerSession,
 } from '../../lib/sellerSession.ts'
+import { notify } from '../../lib/notify.ts'
 import { upsertSavedShop } from '../../lib/shopList.ts'
-import type { ApiErrorCode, SellerOrder, Shop, TodayStats } from '../../lib/types.ts'
+import type { TranslationKey } from '../../i18n/types.ts'
+import type { ApiErrorCode, OrderStatus, SellerOrder, Shop, TodayStats } from '../../lib/types.ts'
 
 const HIGHLIGHT_MS = 2600
+
+const RIDER_OUTCOME_TITLES: Partial<Record<OrderStatus, TranslationKey>> = {
+  delivered: 'notifications.riderDelivered',
+  refused: 'notifications.riderRefused',
+  unreachable: 'notifications.riderUnreachable',
+}
 
 interface BoardData {
   orders: SellerOrder[]
@@ -88,7 +97,8 @@ function SellerLayout({ secret }: { secret: string }) {
         const result = await sellerGetShop({ secret })
         if (!active) return
         // In the /demo frames the shop works from the URL alone and is never remembered.
-        if (!isEmbedded()) setSellerSession(secret, result.name)
+        // Demo shops are never remembered either, even when a demo page opens one in its own tab (the parcel slip).
+        if (!isEmbedded() && !result.is_demo) setSellerSession(secret, result.name)
         setShop(result)
         setError(null)
       } catch (reason) {
@@ -127,6 +137,7 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
   const t = useT()
   const [muted, setMutedState] = useState(isChimeMuted)
   const embedded = isEmbedded()
+  const onSlip = useMatch('/s/:secret/slip/:orderId') !== null
   // The demo never opens WhatsApp by itself and has no seller link to save.
   const [autoWhatsApp, setAutoWhatsAppState] = useState(() => !embedded && isAutoWhatsAppOn())
   const [linkSaved, setLinkSaved] = useState(() => embedded || isSellerLinkSaved(secret))
@@ -174,14 +185,31 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
     }
   }, [])
   useEffect(() => {
+    // The slip page names its own tab (the order code).
+    if (onSlip) return
     document.title = unseen > 0 ? `(${unseen}) ${shop.name}` : shop.name
-  }, [shop.name, unseen])
+  }, [onSlip, shop.name, unseen])
 
   const detectConfirmations = useCallback((orders: SellerOrder[]) => {
     const previous = snapshotRef.current
     snapshotRef.current = new Map(orders.map((order) => [order.id, order.status]))
     // The first load is a baseline rather than news.
     if (!previous) return
+
+    const translate = translateRef.current
+    const amountOf = (order: SellerOrder) =>
+      `${translate('common.rupees')} ${new Intl.NumberFormat('en-PK', { maximumFractionDigits: 0 }).format(order.total)}`
+    const bodyOf = (order: SellerOrder) =>
+      translate('notifications.sellerBody', { name: order.customer_name?.trim() || order.code, amount: amountOf(order) })
+    const boardUrl = sellerPagePath(secret)
+
+    // A rider's outcome moves a dispatched order on: delivered, refused or could not reach.
+    for (const order of orders) {
+      if (previous.get(order.id) !== 'dispatched') continue
+      const titleKey = RIDER_OUTCOME_TITLES[order.status]
+      if (!titleKey) continue
+      notify({ title: translate(titleKey, { code: order.code }), body: bodyOf(order), url: boardUrl, tag: `order-${order.id}` })
+    }
 
     const fresh = orders.filter((order) =>
       order.status === 'confirmed'
@@ -191,7 +219,15 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
     if (!fresh.length) return
 
     for (const order of fresh) alertedRef.current.add(order.id)
-    showToast(translateRef.current('sellerBoard.needsOkToast', { code: fresh[0].code }))
+    showToast(translate('sellerBoard.needsOkToast', { code: fresh[0].code }))
+    for (const order of fresh) {
+      notify({
+        title: translate('sellerBoard.needsOkToast', { code: order.code }),
+        body: bodyOf(order),
+        url: boardUrl,
+        tag: `order-${order.id}`,
+      })
+    }
     playChime()
     if (!document.hasFocus() || document.visibilityState !== 'visible') {
       setUnseen((count) => count + fresh.length)
@@ -206,7 +242,7 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
         return next
       })
     }, HIGHLIGHT_MS)
-  }, [showToast])
+  }, [secret, showToast])
 
   const loadBoard = useCallback(async (): Promise<BoardData> => {
     const [orders, stats] = await Promise.all([
@@ -258,6 +294,11 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
     linkSaved,
     setLinkSaved,
   }), [autoWhatsApp, data, error, highlighted, lastUpdated, linkSaved, loading, muted, needsAction, orders, reload, secret, setAutoWhatsApp, setMuted, shop, updateShop])
+
+  // The parcel slip is a print page: inside the PIN gate, but without the sidebar and tabs.
+  if (onSlip) {
+    return <SellerContext.Provider value={value}><Outlet /></SellerContext.Provider>
+  }
 
   return (
     <SellerContext.Provider value={value}>

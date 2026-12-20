@@ -10,6 +10,7 @@ import { NotFound } from './pages/NotFound.tsx'
 import { Rider } from './pages/Rider.tsx'
 import { SellerBoard } from './pages/SellerBoard.tsx'
 import { NewOrderPage } from './pages/seller/NewOrderPage.tsx'
+import { ParcelSlipPage } from './pages/seller/ParcelSlipPage.tsx'
 import { SellerRoute } from './pages/seller/SellerLayout.tsx'
 import { SettingsPage } from './pages/seller/SettingsPage.tsx'
 
@@ -22,6 +23,7 @@ function AppRoutes() {
         <Route index element={<SellerBoard />} />
         <Route path="new" element={<NewOrderPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="slip/:orderId" element={<ParcelSlipPage />} />
       </Route>
       <Route path="/o/:orderId" element={<CustomerOrder />} />
       <Route path="/r/:token" element={<Rider />} />

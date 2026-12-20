@@ -3,16 +3,18 @@ import { SettingsSection } from './SettingsSection.tsx'
 import { useSeller } from '../../hooks/useSeller.ts'
 import { useT } from '../../i18n/hooks.ts'
 import { playChime, unlockChime } from '../../lib/chime.ts'
+import { disable, enable, isEnabled, isSupported, permission } from '../../lib/notify.ts'
 
 interface SwitchRowProps {
   id: string
   label: string
   checked: boolean
   hint?: string
+  disabled?: boolean
   onChange: (checked: boolean) => void
 }
 
-function SwitchRow({ checked, hint, id, label, onChange }: SwitchRowProps) {
+function SwitchRow({ checked, disabled = false, hint, id, label, onChange }: SwitchRowProps) {
   const t = useT()
   return (
     <div className="settings-switch">
@@ -21,6 +23,7 @@ function SwitchRow({ checked, hint, id, label, onChange }: SwitchRowProps) {
         aria-describedby={hint ? `${id}-hint` : undefined}
         aria-labelledby={`${id}-label`}
         className="settings-switch__button"
+        disabled={disabled}
         onClick={() => onChange(!checked)}
         role="switch"
         type="button"
@@ -41,6 +44,22 @@ export function NotificationSettings() {
   const t = useT()
   const { autoWhatsApp, muted, setAutoWhatsApp, setMuted } = useSeller()
   const [storeFailed, setStoreFailed] = useState(false)
+  const [browserOn, setBrowserOn] = useState(isEnabled)
+  const [browserBlocked, setBrowserBlocked] = useState(() => permission() === 'denied')
+  const [enabling, setEnabling] = useState(false)
+
+  const toggleBrowser = (on: boolean) => {
+    if (!on) {
+      disable()
+      setBrowserOn(false)
+      return
+    }
+    setEnabling(true)
+    void enable().then((result) => {
+      setBrowserOn(result === 'granted')
+      setBrowserBlocked(result === 'denied')
+    }).finally(() => setEnabling(false))
+  }
 
   return (
     <SettingsSection
@@ -70,6 +89,19 @@ export function NotificationSettings() {
           onChange={(on) => setStoreFailed(!setAutoWhatsApp(on))}
         />
         {storeFailed && <p className="field__error" role="alert">{t('sellerBoard.menu.saveFailed')}</p>}
+        {isSupported() && (
+          <SwitchRow
+            checked={browserOn}
+            disabled={enabling}
+            hint={t('notifications.settingHint')}
+            id="settings-browser-notify"
+            label={t('notifications.settingLabel')}
+            onChange={toggleBrowser}
+          />
+        )}
+        {isSupported() && browserBlocked && !browserOn && (
+          <p className="field__error" role="status">{t('notifications.blocked')}</p>
+        )}
       </div>
     </SettingsSection>
   )

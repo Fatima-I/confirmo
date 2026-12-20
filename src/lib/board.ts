@@ -45,6 +45,31 @@ export function countNeedsAction(orders: readonly SellerOrder[]): number {
   return orders.filter((order) => needsSellerOk(order) || order.status === 'unreachable').length
 }
 
+/** Filter chips of the desktop list view, in display order. */
+export const LIST_FILTERS = ['all', 'needsOk', 'waiting', 'confirmed', 'dispatched', 'delivered', 'closed'] as const
+export type ListFilter = (typeof LIST_FILTERS)[number]
+
+export function matchesListFilter(order: SellerOrder, filter: ListFilter): boolean {
+  if (filter === 'all') return true
+  if (filter === 'needsOk') return needsSellerOk(order)
+  return columnOf(order.status) === filter
+}
+
+export function countByListFilter(orders: readonly SellerOrder[]): Record<ListFilter, number> {
+  const counts = Object.fromEntries(LIST_FILTERS.map((filter) => [filter, 0])) as Record<ListFilter, number>
+  for (const order of orders) {
+    for (const filter of LIST_FILTERS) {
+      if (matchesListFilter(order, filter)) counts[filter] += 1
+    }
+  }
+  return counts
+}
+
+/** Newest order first. */
+export function newestFirst(orders: readonly SellerOrder[]): SellerOrder[] {
+  return [...orders].sort((first, second) => new Date(second.created_at).getTime() - new Date(first.created_at).getTime())
+}
+
 export type ExpiryCountdown =
   | { unit: 'days' | 'hours' | 'minutes'; count: number }
   | { unit: 'soon' }

@@ -45,7 +45,7 @@ export function PinSettings() {
       await sellerSetPin({ secret, pin: nextPin })
       if (nextPin) markPinUnlocked(secret)
       updateShop({ ...shop, has_pin: nextPin !== null })
-      showToast(nextPin ? t('pin.setDone') : t('pin.removed'))
+      showToast(nextPin ? t('pin.setDone') : t('pin.removed'), 'success')
       close()
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.code : 'unknown')
