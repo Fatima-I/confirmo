@@ -16,6 +16,9 @@ const extraShopSecrets = []
 let sellerShopId
 let shopSignalKey
 const createdEntityIds = new Set()
+// A 1x1 JPEG, the smallest valid payment screenshot for advance confirmations.
+const SCREENSHOT =
+  'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAQABAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A/bSiiivlz1D/2Q=='
 
 async function step(name, run) {
   try {
@@ -111,6 +114,62 @@ async function runSmoke() {
       lang: 'en',
     })
     assert.equal(result.status, 'confirmed')
+    assert.equal(result.accepted, false)
+    assert.equal(result.accepted_at, null)
+  })
+
+  await step('confirmed order waits for the seller: accepted false, customer event, listed as not accepted', async () => {
+    const result = await rpc('get_order_public', { order_id: createdOrder.order_id })
+    assert.equal(result.accepted, false)
+    const confirmEvent = result.events.find((event) => event.status === 'confirmed')
+    assert.equal(confirmEvent?.actor, 'customer')
+    const listed = (await rpc('seller_list_orders', { secret: sellerSecret }))
+      .find((order) => order.id === createdOrder.order_id)
+    assert.ok(listed, 'order is listed for the seller')
+    assert.equal(listed.accepted_at, null)
+  })
+
+  await step('dispatch before accept fails with not_allowed', async () => {
+    await expectRpcError('seller_update_status', {
+      secret: sellerSecret,
+      order_id: createdOrder.order_id,
+      status: 'dispatched',
+      note: null,
+      courier: 'TCS',
+      tracking_number: null,
+    }, 'not_allowed')
+  })
+
+  await step('seller accepts the order', async () => {
+    const result = await rpc('seller_accept_order', {
+      secret: sellerSecret,
+      order_id: createdOrder.order_id,
+      note: 'Smoke test accepted',
+    })
+    assert.equal(result.accepted, true)
+    const detail = await rpc('seller_get_order', { secret: sellerSecret, order_id: createdOrder.order_id })
+    assert.equal(typeof detail.seller_accepted_at, 'string')
+  })
+
+  await step('accept twice fails with invalid_transition', async () => {
+    await expectRpcError('seller_accept_order', {
+      secret: sellerSecret,
+      order_id: createdOrder.order_id,
+      note: null,
+    }, 'invalid_transition')
+  })
+
+  await step('get_order_public shows accepted with a seller event', async () => {
+    const result = await rpc('get_order_public', { order_id: createdOrder.order_id })
+    assert.equal(result.status, 'confirmed')
+    assert.equal(result.accepted, true)
+    assert.equal(typeof result.accepted_at, 'string')
+    const acceptEvent = result.events.find((event) => event.status === 'confirmed' && event.actor === 'seller')
+    assert.ok(acceptEvent, 'accept event by the seller')
+    assert.equal(acceptEvent.note, 'Smoke test accepted')
+    const listed = (await rpc('seller_list_orders', { secret: sellerSecret }))
+      .find((order) => order.id === createdOrder.order_id)
+    assert.equal(typeof listed?.accepted_at, 'string')
   })
 
   await step('seller dispatches order', async () => {
@@ -148,11 +207,13 @@ async function runSmoke() {
   await step('public timeline includes status events', async () => {
     const result = await rpc('get_order_public', { order_id: createdOrder.order_id })
     assert.equal(result.status, 'delivered')
-    assert.ok(result.events.length >= 4)
+    assert.ok(result.events.length >= 5)
     assert.deepEqual(
-      result.events.slice(-3).map((event) => event.status),
-      ['confirmed', 'dispatched', 'delivered'],
+      result.events.slice(-4).map((event) => [event.status, event.actor]),
+      [['confirmed', 'customer'], ['confirmed', 'seller'], ['dispatched', 'seller'], ['delivered', 'rider']],
     )
+    const actors = new Set(['seller', 'customer', 'rider', 'system'])
+    for (const event of result.events) assert.ok(actors.has(event.actor), `event actor ${event.actor}`)
   })
 
   await step('seller today stats', async () => {
@@ -260,8 +321,8 @@ async function runSmoke() {
     return result
   })
 
-  await step('customer confirms with advance and owes 1875 now', async () => {
-    const result = await rpc('customer_confirm_order', {
+  await step('advance confirm without a screenshot fails with validation_failed', async () => {
+    await expectRpcError('customer_confirm_order', {
       order_id: advanceOrder.order_id,
       name: 'Smoke Advance Customer',
       phone: '03001234567',
@@ -275,10 +336,41 @@ async function runSmoke() {
       screenshot: null,
       consented: true,
       lang: 'en',
+    }, 'validation_failed')
+  })
+
+  await step('customer confirms with advance and owes 1875 now', async () => {
+    const result = await rpc('customer_confirm_order', {
+      order_id: advanceOrder.order_id,
+      name: 'Smoke Advance Customer',
+      phone: '03001234567',
+      city: 'Karachi',
+      area: 'Clifton',
+      address: '2 Smoke Test Road',
+      landmark: null,
+      lat: null,
+      lng: null,
+      payment_method: 'advance',
+      screenshot: SCREENSHOT,
+      consented: true,
+      lang: 'en',
     })
     assert.equal(result.status, 'confirmed')
+    assert.equal(result.has_screenshot, true)
+    assert.equal(result.accepted, false)
     assert.equal(result.payment_method, 'advance')
     assert.equal(result.advance_due, 1875)
+  })
+
+  await step('seller checks the payment and accepts the advance order', async () => {
+    const result = await rpc('seller_accept_order', {
+      secret: advanceShop.secret,
+      order_id: advanceOrder.order_id,
+      note: null,
+    })
+    assert.equal(result.accepted, true)
+    const publicResult = await rpc('get_order_public', { order_id: advanceOrder.order_id })
+    assert.equal(publicResult.accepted, true)
   })
 
   await step('rider collects only the 1875 balance', async () => {
@@ -327,7 +419,7 @@ async function runSmoke() {
       lat: null,
       lng: null,
       payment_method: 'advance',
-      screenshot: null,
+      screenshot: SCREENSHOT,
       consented: true,
       lang: 'en',
     }, 'validation_failed')

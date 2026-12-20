@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell.tsx'
 import { PaymentAccountCards } from '../components/PaymentAccountCards.tsx'
@@ -9,7 +9,7 @@ import { LanguageToggle } from '../components/ui/LanguageToggle.tsx'
 import { Ltr } from '../components/ui/Ltr.tsx'
 import { Money } from '../components/ui/Money.tsx'
 import { Paper } from '../components/ui/Paper.tsx'
-import { Stamp } from '../components/ui/Stamp.tsx'
+import { Stamp, type StampTone } from '../components/ui/Stamp.tsx'
 import { Template } from '../components/ui/Template.tsx'
 import { useLiveRefresh } from '../hooks/useLiveRefresh.ts'
 import { useLang, useT } from '../i18n/hooks.ts'
@@ -26,7 +26,7 @@ import { formatDateTime, relativeTime } from '../lib/format.ts'
 import { acceptedMethods, advanceAmount, balanceAmount, orderPaymentSplit } from '../lib/payment.ts'
 import { paymentAccountsOf } from '../lib/paymentMethods.ts'
 import { formatPkPhone, isValidPkPhone, normalizePkPhone } from '../lib/phone.ts'
-import type { ApiErrorCode, OrderStatus, PaymentMethod, PublicOrder } from '../lib/types.ts'
+import type { ApiErrorCode, OrderEvent, OrderStatus, PaymentMethod, PublicOrder } from '../lib/types.ts'
 import { buildWaLink } from '../lib/whatsapp.ts'
 import { useToast } from '../components/ui/useToast.ts'
 
@@ -68,6 +68,25 @@ const RASTER_IMAGE_TYPES = new Set([
   'image/png',
   'image/webp',
 ])
+
+const PAKKA_SHOWN_PREFIX = 'confirmo.pakkaShown.'
+
+/** The PAKKA stamp slams in once per order and browser session; after that it shows still. */
+function wasPakkaShown(orderId: string): boolean {
+  try {
+    return window.sessionStorage.getItem(PAKKA_SHOWN_PREFIX + orderId) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markPakkaShown(orderId: string) {
+  try {
+    window.sessionStorage.setItem(PAKKA_SHOWN_PREFIX + orderId, '1')
+  } catch {
+    // Without storage the stamp may slam again on the next visit; nothing else depends on it.
+  }
+}
 
 function cityFormValue(value: string | null): { city: string; otherCity: string } {
   if (!value) return { city: '', otherCity: '' }
@@ -141,7 +160,7 @@ function OrderReceipt({
 }: {
   order: PublicOrder
   stamp: string | null
-  stampTone: 'red' | 'green'
+  stampTone: StampTone
   animateStamp: boolean
   onCopyAccount?: (value: string) => void
 }) {
@@ -158,7 +177,7 @@ function OrderReceipt({
           <p className="customer-order__code-label">{t('customerOrder.orderCode')}</p>
           <Ltr className="customer-order__code">{order.code}</Ltr>
         </div>
-        {stamp && <Stamp text={stamp} tone={stampTone} animate={animateStamp} />}
+        {stamp && <Stamp key={stamp} text={stamp} tone={stampTone} animate={animateStamp} />}
       </div>
       <div className="customer-order__items">
         {items.map((item, index) => (
@@ -288,6 +307,13 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
   const { data, error, lastUpdated, loading, reload } = useLiveRefresh(loadOrder, signalKey)
   const order = orderOverride ?? data
   const activeStatus: OrderStatus | null = forceExpired ? 'expired' : order?.status ?? null
+  const showsPakka = activeStatus === 'confirmed' && order?.accepted === true
+  // Decided once, the first time this page sees the accepted order: slam it in, or show it still if it was already shown.
+  const [pakkaSlam, setPakkaSlam] = useState<'unknown' | 'slam' | 'still'>('unknown')
+  if (showsPakka && pakkaSlam === 'unknown') setPakkaSlam(wasPakkaShown(orderId) ? 'still' : 'slam')
+  useEffect(() => {
+    if (pakkaSlam === 'slam') markPakkaShown(orderId)
+  }, [orderId, pakkaSlam])
   const fieldError = (field: FieldName) => attempted || touched[field] === true
   const cityValue = city === '__other__' ? otherCity.trim() : city.trim()
   const nameValid = name.trim().length > 0
@@ -299,7 +325,9 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
   const selectedMethod: PaymentMethod | null = paymentMethod && methods.includes(paymentMethod)
     ? paymentMethod
     : methods.length === 1 ? methods[0] : null
-  const formValid = nameValid && phoneValid && cityValid && areaValid && addressValid && Boolean(selectedMethod) && consented
+  const screenshotMissing = selectedMethod === 'advance' && !screenshot
+  const formValid = nameValid && phoneValid && cityValid && areaValid && addressValid && Boolean(selectedMethod)
+    && !screenshotMissing && consented
 
   if (error instanceof ApiError && error.code === 'order_not_found') {
     return <AppShell className="customer-order-page"><ErrorState message={t('errors.order_not_found')} /></AppShell>
@@ -314,16 +342,28 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
   }
 
   const isWaiting = activeStatus === 'waiting'
-  const statusKey = `status.customer.${activeStatus ?? order.status}` as TranslationKey
-  const detailKey = `customerOrder.statusDetails.${activeStatus ?? order.status}` as TranslationKey
-  const stampText = activeStatus === 'confirmed'
-    ? t('customerOrder.stampConfirmed')
-    : activeStatus === 'dispatched'
-      ? t('customerOrder.stampDispatched')
-      : activeStatus === 'delivered'
-        ? t('customerOrder.stampDelivered')
-        : null
-  const stampTone = activeStatus === 'confirmed' ? 'red' : 'green'
+  const isAdvanceOrder = order.payment_method === 'advance'
+  const awaitingAcceptance = activeStatus === 'confirmed' && !order.accepted
+  const introTitle = activeStatus === 'confirmed'
+    ? t(order.accepted ? 'customerOrder.acceptedTitle' : 'customerOrder.placedTitle')
+    : t(`status.customer.${activeStatus ?? order.status}` as TranslationKey)
+  const introDetail = activeStatus === 'confirmed'
+    ? order.accepted
+      ? t('customerOrder.acceptedDetail', { shop: order.shop.name })
+      : t(isAdvanceOrder ? 'customerOrder.placedDetailAdvance' : 'customerOrder.placedDetail', { shop: order.shop.name })
+    : t(`customerOrder.statusDetails.${activeStatus ?? order.status}` as TranslationKey)
+  // PAKKA (red) only once the seller accepted; before that the order is only RECEIVED (saffron).
+  const stampText = awaitingAcceptance
+    ? t('customerOrder.stampReceived')
+    : showsPakka
+      ? t('customerOrder.stampConfirmed')
+      : activeStatus === 'dispatched'
+        ? t('customerOrder.stampDispatched')
+        : activeStatus === 'delivered'
+          ? t('customerOrder.stampDelivered')
+          : null
+  const stampTone: StampTone = awaitingAcceptance ? 'saffron' : showsPakka ? 'red' : 'green'
+  const animateStamp = awaitingAcceptance ? justConfirmed : showsPakka && pakkaSlam === 'slam'
   const shouldShowConfirmButton = formValid && !processingScreenshot
   const disabledReason: TranslationKey | null = processingScreenshot
     ? 'customerOrder.confirmReasonScreenshot'
@@ -339,7 +379,9 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
               ? 'customerOrder.confirmReasonAddress'
               : !selectedMethod
                 ? 'customerOrder.confirmReasonPayment'
-                : !consented
+                : screenshotMissing
+                  ? 'customerOrder.confirmReasonScreenshotMissing'
+                  : !consented
                   ? 'customerOrder.confirmReasonConsent'
                   : null
 
@@ -485,9 +527,9 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
       new Intl.NumberFormat(lang === 'ur' ? 'ur-PK' : 'en-PK', { maximumFractionDigits: 0 }).format(amount)
     const split = orderPaymentSplit(order)
     const paymentLine = split?.kind === 'advance'
-      ? split.balance > 0
+      ? `${split.balance > 0
         ? t('customerOrder.messagePaymentAdvance', { advance: formatAmount(split.advance), balance: formatAmount(split.balance) })
-        : t('customerOrder.messagePaymentAdvanceFull', { advance: formatAmount(split.advance) })
+        : t('customerOrder.messagePaymentAdvanceFull', { advance: formatAmount(split.advance) })} ${order.has_screenshot ? t('customerOrder.messageScreenshotUploaded') : ''}`.trim()
       : split?.kind === 'cod'
         ? t('customerOrder.messagePaymentCod', { total: formatAmount(split.total) })
         : ''
@@ -546,6 +588,11 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
   const timeline = [...order.events].sort((first, second) =>
     new Date(second.created_at).getTime() - new Date(first.created_at).getTime(),
   )
+  const eventLabel = (event: OrderEvent) => {
+    if (event.status !== 'confirmed') return t(`status.customer.${event.status}` as TranslationKey)
+    if (event.actor !== 'seller') return t('customerOrder.eventPlaced')
+    return t(isAdvanceOrder ? 'customerOrder.eventAcceptedAdvance' : 'customerOrder.eventAccepted', { shop: order.shop.name })
+  }
   const courier = findCourier(timeline.find((event) => event.tracking_number)?.courier ?? null)
   const trackingEvent = timeline.find((event) => event.tracking_number)
   const cityLabel = (value: string) => {
@@ -581,8 +628,8 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
       <main className="customer-order__main">
         {pageMessage && <div className="customer-order__refresh-error"><ErrorState message={pageMessage} onRetry={() => void reload()} /></div>}
         <div className="customer-order__intro">
-          <h1>{t(statusKey)}</h1>
-          <p>{t(detailKey)}</p>
+          <h1>{introTitle}</h1>
+          <p>{introDetail}</p>
           {lastUpdated && <p className="customer-order__updated">{t('customerOrder.updated', { time: relativeTime(lastUpdated, new Date(), lang) })}</p>}
         </div>
 
@@ -599,7 +646,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
               order={order}
               stamp={stampText}
               stampTone={stampTone}
-              animateStamp={justConfirmed && activeStatus === 'confirmed'}
+              animateStamp={animateStamp}
               onCopyAccount={(value) => void handleCopy(value, t('customerOrder.paymentCopied'))}
             />
 
@@ -764,9 +811,14 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
                     <Field
                       id="payment-screenshot"
                       label={t('customerOrder.screenshot')}
+                      error={screenshotMissing && !processingScreenshot && !screenshotError
+                        && (attempted || disabledReason === 'customerOrder.confirmReasonScreenshotMissing')
+                        ? t('customerOrder.screenshotRequired', { shop: order.shop.name })
+                        : undefined}
                       inputProps={{
                         accept: 'image/avif,image/bmp,image/gif,image/jpeg,image/png,image/webp',
                         onChange: (event) => void chooseScreenshot(event),
+                        required: true,
                         type: 'file',
                       }}
                     />
@@ -784,6 +836,19 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
                             ? 'customerOrder.screenshotTooLarge'
                             : 'customerOrder.screenshotFailed')}
                       </p>
+                    )}
+                    {methods.includes('cod') && (
+                      <button
+                        className="link-button customer-order__cod-instead"
+                        disabled={processingScreenshot}
+                        onClick={() => {
+                          setPaymentMethod('cod')
+                          removeScreenshot()
+                        }}
+                        type="button"
+                      >
+                        {t('customerOrder.chooseCodInstead')}
+                      </button>
                     )}
                   </div>
                 )}
@@ -854,7 +919,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
                 <Button type="button" className="customer-order__whatsapp-button" onClick={sendConfirmationOnWhatsApp}>
                   {t('customerOrder.tellShop', { shop: order.shop.name })}
                 </Button>
-                <p>{t('customerOrder.confirmedWithoutWhatsApp')}</p>
+                <p>{t('customerOrder.confirmedWithoutWhatsApp', { shop: order.shop.name })}</p>
               </section>
             )}
 
@@ -914,7 +979,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
                   {timeline.map((event, index) => (
                     <li className={index === 0 ? 'customer-order__event customer-order__event--latest' : 'customer-order__event'} key={event.id ?? `${event.status}-${event.created_at}`}>
                       <div className="customer-order__event-heading">
-                        <strong>{t(`status.customer.${event.status}` as TranslationKey)}</strong>
+                        <strong>{eventLabel(event)}</strong>
                         <time dateTime={event.created_at} title={formatDateTime(event.created_at, lang)}>
                           {relativeTime(event.created_at, new Date(), lang)}
                         </time>

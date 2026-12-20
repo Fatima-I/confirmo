@@ -459,6 +459,17 @@ p {
   color: #17624A;
 }
 
+[dir="rtl"] .stamp text {
+  font-family: "Noto Naskh Arabic", serif;
+  font-size: 24px;
+  letter-spacing: 0;
+}
+
+/* Saffron ink, deepened from #E8A317 so the stamp text keeps 3.6:1 on paper. */
+.stamp--saffron {
+  color: #A86E05;
+}
+
 .stamp--animate {
   animation: stamp-slam 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -4689,4 +4700,89 @@ body:has(.seller-bottom-bar) .toast {
   .shop-switcher__button[aria-expanded="true"] svg {
     transform: none;
   }
+}
+
+/* ───────────── Seller acceptance: "Needs your OK" ───────────── */
+.order-card--confirmed.order-card--needs-ok {
+  border-inline-start-color: #E8A317;
+  border-inline-start-width: 6px;
+}
+
+.chip--strong {
+  border-color: #1F1D18;
+  font-weight: 700;
+}
+
+.chip--accepted {
+  border-color: #17624A;
+  background: transparent;
+  color: #0E3B2A;
+}
+
+.order-check {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 2px solid #1F1D18;
+  border-inline-start: 6px solid #E8A317;
+  border-radius: 2px;
+  background: #F4EDDC;
+  box-shadow: 3px 3px 0 #1F1D18;
+}
+
+.order-check h3 {
+  margin: 0;
+}
+
+.order-check p {
+  margin: 0;
+}
+
+.order-check__screenshot {
+  margin: 0;
+}
+
+.order-check__screenshot img {
+  display: block;
+  width: 100%;
+  max-height: 70svh;
+  object-fit: contain;
+  border: 1px solid #1F1D18;
+  background: #EAE0C8;
+}
+
+.order-check__amount {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.order-check__amount .money {
+  font-size: 1.15rem;
+}
+
+.order-check__line {
+  color: #1F1D18;
+}
+
+.order-check__warning {
+  padding: 0.75rem;
+  border: 1px dashed #B3261E;
+  border-radius: 2px;
+  color: #B3261E;
+  font-weight: 600;
+}
+
+.order-check__address {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.75rem;
+  border: 1px dashed #6B6454;
+  border-radius: 2px;
+  background: #EAE0C8;
+  font-style: normal;
+}
+
+.customer-order__cod-instead {
+  margin-block-start: 0.25rem;
+  text-align: start;
 }

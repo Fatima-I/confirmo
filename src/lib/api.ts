@@ -10,6 +10,7 @@ import type {
   CustomerCancelOrderArgs,
   CustomerConfirmOrderArgs,
   RiderSetOutcomeArgs,
+  SellerAcceptOrderArgs,
   SellerCreateOrderArgs,
   SellerListOrdersArgs,
   SellerOrderArgs,
@@ -86,6 +87,7 @@ export const sellerCreateOrder = (args: SellerCreateOrderArgs) => callRpc('selle
 export const sellerListOrders = (args: SellerListOrdersArgs) => callRpc('seller_list_orders', args)
 export const sellerGetOrder = (args: SellerOrderArgs) => callRpc('seller_get_order', args)
 export const sellerUpdateStatus = (args: SellerUpdateStatusArgs) => callRpc('seller_update_status', args)
+export const sellerAcceptOrder = (args: SellerAcceptOrderArgs) => callRpc('seller_accept_order', args)
 export const sellerDeleteOrder = (args: SellerOrderArgs) => callRpc('seller_delete_order', args)
 export const sellerTodayStats = (args: SellerSecretArgs) => callRpc('seller_today_stats', args)
 export const sellerSetCustomerNote = (args: SellerSetCustomerNoteArgs) => callRpc('seller_set_customer_note', args)

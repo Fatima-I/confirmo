@@ -2,7 +2,7 @@ import type { Interpolation, Lang, TranslationKey } from '../i18n/types.ts'
 import { customerLinkFor } from './sellerSession.ts'
 
 export type MessageLanguage = 'en' | 'ur' | 'roman'
-export type CustomerMessageKind = 'confirmed' | 'dispatched' | 'delivered' | 'cancelled' | 'reminder'
+export type CustomerMessageKind = 'confirmed' | 'accepted' | 'dispatched' | 'delivered' | 'cancelled' | 'reminder'
 
 type Translate = (key: TranslationKey, values?: Interpolation) => string
 
@@ -42,10 +42,18 @@ export interface CustomerMessageInput {
   link: string
   courier?: string | null
   tracking?: string | null
+  /** For 'accepted': the customer paid an advance, so the message also says the payment arrived. */
+  paidAdvance?: boolean
+}
+
+function messageVariant(input: CustomerMessageInput): string {
+  if (input.kind === 'dispatched' && !input.tracking?.trim()) return 'dispatchedNoTracking'
+  if (input.kind === 'accepted' && input.paidAdvance) return 'acceptedAdvance'
+  return input.kind
 }
 
 export function buildCustomerMessage(t: Translate, input: CustomerMessageInput): string {
-  const variant = input.kind === 'dispatched' && !input.tracking?.trim() ? 'dispatchedNoTracking' : input.kind
+  const variant = messageVariant(input)
   const key = `sellerBoard.messages.${variant}${LANGUAGE_SUFFIX[input.language]}` as TranslationKey
   return tidy(t(key, {
     customer: input.customer?.trim() ?? '',
@@ -69,6 +77,7 @@ export interface TellCustomerTarget {
   lang: Lang
   courier?: string | null
   tracking?: string | null
+  paidAdvance?: boolean
 }
 
 export function buildTargetMessage(t: Translate, target: TellCustomerTarget, shopName: string, language: MessageLanguage): string {
@@ -82,5 +91,6 @@ export function buildTargetMessage(t: Translate, target: TellCustomerTarget, sho
     link: customerLinkFor(target.orderId),
     courier: target.courier,
     tracking: target.tracking,
+    paidAdvance: target.paidAdvance,
   })
 }

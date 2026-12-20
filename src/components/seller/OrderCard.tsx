@@ -1,10 +1,10 @@
-import { Paperclip } from 'lucide-react'
+import { Check, Paperclip } from 'lucide-react'
 import { Ltr } from '../ui/Ltr.tsx'
 import { Money } from '../ui/Money.tsx'
 import { Template } from '../ui/Template.tsx'
 import { useLang, useT } from '../../i18n/hooks.ts'
 import type { TranslationKey } from '../../i18n/types.ts'
-import { expiryCountdown, itemCount } from '../../lib/board.ts'
+import { expiryCountdown, itemCount, needsSellerOk } from '../../lib/board.ts'
 import { relativeTime } from '../../lib/format.ts'
 import { orderPaymentSplit } from '../../lib/payment.ts'
 import { formatPkPhone } from '../../lib/phone.ts'
@@ -30,10 +30,12 @@ export function OrderCard({ highlighted, now, onOpen, order }: OrderCardProps) {
   const split = orderPaymentSplit(order)
   const countdown = order.status === 'waiting' ? expiryCountdown(order.expires_at, now) : null
   const name = order.customer_name?.trim()
+  const needsOk = needsSellerOk(order)
+  const accepted = order.status === 'confirmed' && !needsOk
 
   return (
     <button
-      className={`order-card order-card--${order.status}${highlighted ? ' order-card--highlight' : ''}`}
+      className={`order-card order-card--${order.status}${needsOk ? ' order-card--needs-ok' : ''}${highlighted ? ' order-card--highlight' : ''}`}
       onClick={() => onOpen(order.id)}
       type="button"
     >
@@ -71,13 +73,25 @@ export function OrderCard({ highlighted, now, onOpen, order }: OrderCardProps) {
         <Money amount={order.total} className="order-card__total" />
       </span>
 
-      {(split || order.status === 'unreachable' || order.repeat_count > 0 || order.has_screenshot) && (
+      {(split || needsOk || accepted || order.status === 'unreachable' || order.repeat_count > 0 || order.has_screenshot) && (
         <span className="order-card__chips">
+          {needsOk && <span className="chip chip--saffron chip--strong">{t('sellerBoard.needsOk')}</span>}
+          {needsOk && split?.kind === 'advance' && (
+            <span className="chip chip--ink">
+              <Template text={t('sellerBoard.checkPayment')} values={{ amount: <Money amount={split.advance} /> }} />
+            </span>
+          )}
+          {accepted && (
+            <span className="chip chip--accepted">
+              <Check aria-hidden="true" size={14} strokeWidth={1.75} />
+              {t('sellerBoard.acceptedMark')}
+            </span>
+          )}
           {order.status === 'unreachable' && (
             <span className="chip chip--saffron">{t('sellerBoard.notAnswering')}</span>
           )}
           {split?.kind === 'cod' && <span className="chip">{t('sellerBoard.paymentCod')}</span>}
-          {split?.kind === 'advance' && (
+          {split?.kind === 'advance' && !needsOk && (
             <>
               <span className="chip chip--green">
                 <Template text={t('sellerBoard.paymentAdvance')} values={{ amount: <Money amount={split.advance} /> }} />

@@ -30,7 +30,19 @@ export function groupByColumn(orders: SellerOrder[]): Record<BoardColumn, Seller
     closed: [],
   }
   for (const order of orders) groups[columnOf(order.status)].push(order)
+  // Orders still waiting for the seller's OK come first; the sort is stable, so each half keeps its order.
+  groups.confirmed.sort((first, second) => Number(needsSellerOk(second)) - Number(needsSellerOk(first)))
   return groups
+}
+
+/** A customer confirmed this order and the seller has not accepted it yet. */
+export function needsSellerOk(order: Pick<SellerOrder, 'status' | 'accepted_at'>): boolean {
+  return order.status === 'confirmed' && order.accepted_at === null
+}
+
+/** Orders that need the seller: confirmed but not accepted, plus deliveries where the rider could not reach the customer. */
+export function countNeedsAction(orders: readonly SellerOrder[]): number {
+  return orders.filter((order) => needsSellerOk(order) || order.status === 'unreachable').length
 }
 
 export type ExpiryCountdown =

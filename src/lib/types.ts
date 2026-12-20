@@ -85,11 +85,15 @@ export interface OrderItem extends OrderItemInput {
   position: number
 }
 
+/** Who caused an order event. */
+export type EventActor = 'seller' | 'customer' | 'rider' | 'system'
+
 export interface OrderEvent {
   id?: number
   order_id?: string
   status: OrderStatus
-  actor?: 'seller' | 'customer' | 'rider' | 'system'
+  /** A 'confirmed' event by the customer means the order was placed; by the seller, that it was accepted. */
+  actor: EventActor
   note: string | null
   courier: string | null
   tracking_number: string | null
@@ -129,6 +133,8 @@ export interface SellerOrder extends Omit<OrderRecord, 'shop_id' | 'payment_scre
   has_screenshot: boolean
   repeat_count: number
   items: OrderItem[]
+  /** When the seller accepted the confirmed order; null until then. */
+  accepted_at: string | null
 }
 
 export interface SellerOrderDetail extends OrderRecord {
@@ -137,6 +143,8 @@ export interface SellerOrderDetail extends OrderRecord {
   events: OrderEvent[]
   private_note: string | null
   rider_token: string | null
+  /** When the seller accepted the confirmed order; null until then. */
+  seller_accepted_at: string | null
 }
 
 export interface PublicShop {
@@ -174,6 +182,9 @@ export interface PublicOrder {
   advance_due: number
   consented: boolean
   has_screenshot: boolean
+  /** True once the seller accepted the confirmed order (and checked the payment on advance orders). */
+  accepted: boolean
+  accepted_at: string | null
   events: OrderEvent[]
   shop: PublicShop
 }
@@ -250,6 +261,10 @@ export interface SellerUpdateStatusArgs extends SellerOrderArgs {
   tracking_number?: string | null
 }
 
+export interface SellerAcceptOrderArgs extends SellerOrderArgs {
+  note?: string | null
+}
+
 export interface SellerSetCustomerNoteArgs extends SellerSecretArgs {
   phone: string
   note: string
@@ -312,6 +327,11 @@ export interface OrderStatusResult {
   status: OrderStatus
 }
 
+export interface AcceptOrderResult {
+  order_id: string
+  accepted: true
+}
+
 export interface TodayStats {
   orders_today: number
   confirmed_value_today: number
@@ -344,6 +364,7 @@ export interface RpcDefinitions {
   seller_list_orders: { args: SellerListOrdersArgs; result: SellerOrder[] }
   seller_get_order: { args: SellerOrderArgs; result: SellerOrderDetail }
   seller_update_status: { args: SellerUpdateStatusArgs; result: OrderStatusResult }
+  seller_accept_order: { args: SellerAcceptOrderArgs; result: AcceptOrderResult }
   seller_delete_order: { args: SellerOrderArgs; result: DeletedResult }
   seller_today_stats: { args: SellerSecretArgs; result: TodayStats }
   seller_set_customer_note: { args: SellerSetCustomerNoteArgs; result: CustomerNoteResult }

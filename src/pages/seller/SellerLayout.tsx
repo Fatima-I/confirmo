@@ -11,6 +11,7 @@ import { useToast } from '../../components/ui/useToast.ts'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.ts'
 import { useT } from '../../i18n/hooks.ts'
 import { ApiError, sellerGetShop, sellerListOrders, sellerTodayStats } from '../../lib/api.ts'
+import { countNeedsAction } from '../../lib/board.ts'
 import { isAutoWhatsAppOn, setAutoWhatsApp as storeAutoWhatsApp } from '../../lib/autoWhatsApp.ts'
 import { isChimeMuted, playChime, setChimeMuted, unlockChime } from '../../lib/chime.ts'
 import {
@@ -186,12 +187,7 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
     if (!fresh.length) return
 
     for (const order of fresh) alertedRef.current.add(order.id)
-    const latest = fresh[0]
-    const translate = translateRef.current
-    const name = latest.customer_name?.trim()
-    showToast(name
-      ? translate('sellerBoard.confirmedToast', { code: latest.code, name })
-      : translate('sellerBoard.confirmedToastNoName', { code: latest.code }))
+    showToast(translateRef.current('sellerBoard.needsOkToast', { code: fresh[0].code }))
     playChime()
     if (!document.hasFocus() || document.visibilityState !== 'visible') {
       setUnseen((count) => count + fresh.length)
@@ -236,10 +232,7 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
   }, [])
 
   const orders = data?.orders ?? null
-  const needsAction = useMemo(
-    () => (orders ?? []).filter((order) => order.status === 'confirmed' || order.status === 'unreachable').length,
-    [orders],
-  )
+  const needsAction = useMemo(() => countNeedsAction(orders ?? []), [orders])
 
   const value = useMemo<SellerContextValue>(() => ({
     secret,

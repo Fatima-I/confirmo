@@ -162,6 +162,7 @@ begin
     jsonb_agg(
       jsonb_build_object(
         'status', e.status,
+        'actor', e.actor,
         'note', e.note,
         'courier', e.courier,
         'tracking_number', e.tracking_number,
@@ -196,6 +197,8 @@ begin
     'lng', v_order.lng,
     'payment_method', v_order.payment_method,
     'advance_due', v_order.advance_due,
+    'accepted', v_order.seller_accepted_at is not null,
+    'accepted_at', v_order.seller_accepted_at,
     'consented', v_order.consented,
     'has_screenshot', v_order.payment_screenshot is not null,
     'events', v_events,
@@ -892,6 +895,7 @@ begin
           'total', o.total,
           'payment_method', o.payment_method,
           'advance_due', o.advance_due,
+          'accepted_at', o.seller_accepted_at,
           'has_screenshot', o.payment_screenshot is not null,
           'expires_at', o.expires_at,
           'confirmed_at', o.confirmed_at,
@@ -1050,6 +1054,15 @@ begin
     raise exception using message = 'order_not_found';
   end if;
 
+  if seller_update_status.status = 'dispatched' and exists (
+    select 1 from public.orders as o
+    where o.id = seller_update_status.order_id
+      and o.status = 'confirmed'
+      and o.seller_accepted_at is null
+  ) then
+    raise exception using message = 'not_allowed';
+  end if;
+
   perform public._apply_order_transition(
     seller_update_status.order_id,
     seller_update_status.status,
@@ -1060,6 +1073,63 @@ begin
   );
 
   return jsonb_build_object('order_id', seller_update_status.order_id, 'status', seller_update_status.status);
+end;
+$$;
+
+create or replace function public.seller_accept_order(
+  secret text,
+  order_id uuid,
+  note text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_shop_id uuid;
+  v_order public.orders%rowtype;
+begin
+  v_shop_id := public._shop_from_secret(seller_accept_order.secret);
+
+  if seller_accept_order.order_id is null
+    or (seller_accept_order.note is not null and char_length(seller_accept_order.note) > 300)
+  then
+    raise exception using message = 'validation_failed';
+  end if;
+
+  perform public._expire_stale(v_shop_id, null);
+
+  select o.*
+    into v_order
+    from public.orders as o
+    where o.id = seller_accept_order.order_id
+      and o.shop_id = v_shop_id
+    for update;
+
+  if not found then
+    raise exception using message = 'order_not_found';
+  end if;
+
+  if v_order.status <> 'confirmed' or v_order.seller_accepted_at is not null then
+    raise exception using message = 'invalid_transition';
+  end if;
+
+  if v_order.payment_method = 'advance' and v_order.payment_screenshot is null then
+    raise exception using message = 'not_allowed';
+  end if;
+
+  update public.orders as o
+    set seller_accepted_at = now(),
+        updated_at = now()
+    where o.id = v_order.id;
+
+  insert into public.order_events (order_id, status, actor, note)
+  values (v_order.id, 'confirmed', 'seller', seller_accept_order.note);
+
+  perform public._bump(v_order.id, v_shop_id);
+
+  return jsonb_build_object('order_id', v_order.id, 'accepted', true);
 end;
 $$;
 
@@ -1318,6 +1388,7 @@ begin
 
   if (customer_confirm_order.payment_method = 'cod' and not v_shop.pay_cod)
     or (customer_confirm_order.payment_method = 'advance' and not v_shop.pay_advance)
+    or (customer_confirm_order.payment_method = 'advance' and customer_confirm_order.screenshot is null)
   then
     raise exception using message = 'validation_failed';
   end if;
@@ -1742,6 +1813,12 @@ begin
     else
       perform public._apply_order_transition(v_order_id, 'cancelled', 'seller');
     end if;
+
+    if v_order_number in (3, 4) then
+      update public.orders as o
+        set seller_accepted_at = now()
+        where o.id = v_order_id;
+    end if;
   end loop;
 
   return jsonb_build_object(
@@ -1774,6 +1851,8 @@ grant execute on function public.seller_list_orders(text, text)
 grant execute on function public.seller_get_order(text, uuid)
   to anon, authenticated;
 grant execute on function public.seller_update_status(text, uuid, text, text, text, text)
+  to anon, authenticated;
+grant execute on function public.seller_accept_order(text, uuid, text)
   to anon, authenticated;
 grant execute on function public.seller_delete_order(text, uuid)
   to anon, authenticated;

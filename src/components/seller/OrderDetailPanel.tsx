@@ -8,11 +8,13 @@ import { LoadingState } from '../ui/LoadingState.tsx'
 import { Ltr } from '../ui/Ltr.tsx'
 import { Money } from '../ui/Money.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { Template } from '../ui/Template.tsx'
 import { useToast } from '../ui/useToast.ts'
 import { useLang, useT } from '../../i18n/hooks.ts'
 import type { TranslationKey } from '../../i18n/types.ts'
 import {
   ApiError,
+  sellerAcceptOrder,
   sellerDeleteOrder,
   sellerGetOrder,
   sellerSetCustomerNote,
@@ -33,7 +35,7 @@ import { customerLinkFor } from '../../lib/sellerSession.ts'
 import type { ApiErrorCode, OrderStatus, SellerOrderDetail } from '../../lib/types.ts'
 import { buildWaLink } from '../../lib/whatsapp.ts'
 
-type PanelAction = 'dispatch' | 'cancel' | 'delete' | null
+type PanelAction = 'dispatch' | 'cancel' | 'reject' | 'delete' | null
 type NoteState = 'idle' | 'saving' | 'saved' | 'error'
 type SellerTransition = 'dispatched' | 'delivered' | 'cancelled'
 
@@ -76,7 +78,7 @@ export function OrderDetailPanel({
   const [loadError, setLoadError] = useState<ApiErrorCode | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
   const [action, setAction] = useState<PanelAction>(null)
-  const [pending, setPending] = useState<SellerTransition | 'delete' | null>(null)
+  const [pending, setPending] = useState<SellerTransition | 'accept' | 'delete' | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [changedNotice, setChangedNotice] = useState(false)
   const [courierId, setCourierId] = useState('')
@@ -85,6 +87,7 @@ export function OrderDetailPanel({
   const [statusNote, setStatusNote] = useState('')
   const [dispatchAttempted, setDispatchAttempted] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
+  const [acceptNote, setAcceptNote] = useState('')
   const [note, setNote] = useState('')
   const [savedNote, setSavedNote] = useState('')
   const [noteState, setNoteState] = useState<NoteState>('idle')
@@ -153,6 +156,9 @@ export function OrderDetailPanel({
   const amountToCollect = split?.kind === 'advance' ? split.balance : order.total
   const fullAddress = [order.address, order.area].filter((part): part is string => Boolean(part?.trim())).join(', ')
   const customerLink = customerLinkFor(order.id)
+  const needsOk = order.status === 'confirmed' && order.seller_accepted_at === null
+  const paidAdvance = split?.kind === 'advance'
+  const canAccept = !paidAdvance || Boolean(order.payment_screenshot)
 
   const tellTarget = (kind: TellCustomerTarget['kind'], extra: Partial<TellCustomerTarget> = {}): TellCustomerTarget => ({
     kind,
@@ -191,18 +197,73 @@ export function OrderDetailPanel({
   const courierMissing = !courierId
   const otherCourierMissing = courierId === OTHER_COURIER && !otherCourier.trim()
 
+  /**
+   * Browsers only allow a new tab during the click itself, so with auto-WhatsApp on the tab is
+   * opened before the request and pointed at WhatsApp once the change is saved.
+   */
+  const openWhatsAppWindow = (): Window | null => {
+    if (!autoWhatsApp || !toWhatsAppNumber(order.customer_phone)) return null
+    const opened = window.open('', '_blank')
+    if (opened) opened.opener = null
+    return opened
+  }
+
+  /** After a saved change: fill the pre-opened WhatsApp tab, or ask with the "Tell the customer?" sheet. */
+  const tellAfterChange = (waWindow: Window | null, target: TellCustomerTarget) => {
+    const waLink = waWindow
+      ? buildWaLink(order.customer_phone, buildTargetMessage(t, target, shopName, defaultMessageLanguage(order.lang)))
+      : null
+    if (waWindow && waLink && !waWindow.closed) {
+      waWindow.location.href = waLink
+    } else {
+      waWindow?.close()
+      onTell(target, true)
+    }
+  }
+
+  const orderChangedMeanwhile = () => {
+    resetForms()
+    setChangedNotice(true)
+    reloadDetail()
+    onChanged()
+  }
+
+  const acceptOrder = async () => {
+    const waWindow = openWhatsAppWindow()
+    setPending('accept')
+    setActionError(null)
+    setChangedNotice(false)
+    try {
+      await sellerAcceptOrder({ secret, order_id: order.id, note: acceptNote.trim() || null })
+      resetForms()
+      setAcceptNote('')
+      reloadDetail()
+      onChanged()
+      showToast(t('sellerBoard.check.acceptedToast', { code: order.code }))
+      tellAfterChange(waWindow, tellTarget('accepted', { paidAdvance }))
+    } catch (error) {
+      waWindow?.close()
+      const code = errorCode(error)
+      if (code === 'invalid_transition') {
+        orderChangedMeanwhile()
+      } else if (code === 'not_allowed') {
+        setActionError(t('sellerBoard.check.notAllowed'))
+      } else if (code === 'order_not_found') {
+        onChanged()
+        setActionError(t('errors.order_not_found'))
+      } else {
+        setActionError(t(`errors.${code}`))
+      }
+    } finally {
+      setPending(null)
+    }
+  }
+
   const updateStatus = async (
     status: SellerTransition,
     extra: { note?: string | null; courier?: string | null; tracking_number?: string | null } = {},
   ) => {
-    // Browsers only allow a new tab during the click itself, so open it before the request
-    // and point it at WhatsApp once the status is saved.
-    const customerNumber = toWhatsAppNumber(order.customer_phone)
-    let waWindow: Window | null = null
-    if (autoWhatsApp && customerNumber) {
-      waWindow = window.open('', '_blank')
-      if (waWindow) waWindow.opener = null
-    }
+    const waWindow = openWhatsAppWindow()
     setPending(status)
     setActionError(null)
     setChangedNotice(false)
@@ -218,24 +279,18 @@ export function OrderDetailPanel({
       resetForms()
       reloadDetail()
       onChanged()
-      const target = tellTarget(status, { courier: extra.courier ?? null, tracking: extra.tracking_number ?? null })
-      const waLink = waWindow
-        ? buildWaLink(order.customer_phone, buildTargetMessage(t, target, shopName, defaultMessageLanguage(order.lang)))
-        : null
-      if (waWindow && waLink && !waWindow.closed) {
-        waWindow.location.href = waLink
-      } else {
-        waWindow?.close()
-        onTell(target, true)
-      }
+      tellAfterChange(waWindow, tellTarget(status, { courier: extra.courier ?? null, tracking: extra.tracking_number ?? null }))
     } catch (error) {
       waWindow?.close()
       const code = errorCode(error)
       if (code === 'invalid_transition') {
+        orderChangedMeanwhile()
+      } else if (code === 'not_allowed') {
+        // The server refuses to dispatch a confirmed order the seller has not accepted.
         resetForms()
-        setChangedNotice(true)
         reloadDetail()
         onChanged()
+        setActionError(t('sellerBoard.detail.acceptFirst'))
       } else if (code === 'order_not_found') {
         onChanged()
         setActionError(t('errors.order_not_found'))
@@ -314,6 +369,7 @@ export function OrderDetailPanel({
             {t('sellerBoard.detail.title')} <Ltr className="order-detail__code">{order.code}</Ltr>
           </h2>
           <span className={`status-pill status-pill--${status}`}>{t(`status.seller.${status}` as TranslationKey)}</span>
+          {needsOk && <span className="chip chip--saffron chip--strong">{t('sellerBoard.detail.needsOk')}</span>}
         </div>
         <button aria-label={t('sellerBoard.detail.close')} className="icon-button" onClick={onClose} type="button">
           <X aria-hidden="true" size={22} strokeWidth={1.75} />
@@ -323,6 +379,114 @@ export function OrderDetailPanel({
       <div className="order-detail__body">
         {changedNotice && <p className="order-detail__notice" role="status">{t('sellerBoard.detail.changed')}</p>}
         {loadError && <ErrorState message={t(`errors.${loadError}`)} onRetry={reloadDetail} />}
+
+        {needsOk && (
+          <section className="order-detail__section order-check" aria-labelledby="detail-check">
+            <h3 id="detail-check">{t('sellerBoard.check.title')}</h3>
+            {split?.kind === 'advance' ? (
+              <>
+                {order.payment_screenshot ? (
+                  <figure className="order-check__screenshot">
+                    <img alt={t('sellerBoard.check.screenshotAlt')} src={order.payment_screenshot} />
+                  </figure>
+                ) : (
+                  <p className="order-check__warning" role="note">{t('sellerBoard.check.noScreenshot')}</p>
+                )}
+                <p className="order-check__amount">
+                  <Template text={t('sellerBoard.check.checkAmount')} values={{ amount: <Money amount={split.advance} /> }} />
+                </p>
+                <p className="order-check__line">
+                  {t('sellerBoard.check.methodAdvance')}
+                  {split.balance > 0 && (
+                    <> <Template text={t('sellerBoard.check.balanceLater')} values={{ amount: <Money amount={split.balance} /> }} /></>
+                  )}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="order-check__amount">
+                  <Template text={t('sellerBoard.check.methodCod')} values={{ amount: <Money amount={order.total} /> }} />
+                </p>
+                <p className="order-check__line">{t('sellerBoard.check.reviewAddress')}</p>
+                {fullAddress || order.city ? (
+                  <address className="order-check__address">
+                    {order.customer_name && <strong dir="auto">{order.customer_name}</strong>}
+                    {fullAddress && <span dir="auto">{fullAddress}</span>}
+                    {order.city && <span dir="auto">{order.city}</span>}
+                    {order.landmark && <span dir="auto">{t('sellerBoard.detail.landmark')}: {order.landmark}</span>}
+                  </address>
+                ) : <p className="order-detail__muted">{t('sellerBoard.check.noAddress')}</p>}
+              </>
+            )}
+
+            {action === 'reject' ? (
+              <div className="order-detail__inline-form order-detail__inline-form--danger">
+                <p>{t('sellerBoard.check.rejectPrompt')}</p>
+                <Field
+                  id="reject-order-reason"
+                  label={t('sellerBoard.check.rejectReason')}
+                  dir="auto"
+                  inputProps={{
+                    maxLength: 300,
+                    onChange: (event) => setCancelReason(event.target.value),
+                    placeholder: t('sellerBoard.check.rejectReasonPlaceholder'),
+                    value: cancelReason,
+                  }}
+                />
+                <div className="order-detail__button-row">
+                  <Button variant="secondary" disabled={busy} onClick={() => setAction(null)}>{t('sellerBoard.check.keep')}</Button>
+                  <Button
+                    variant="danger"
+                    loading={pending === 'cancelled'}
+                    disabled={busy && pending !== 'cancelled'}
+                    onClick={() => void updateStatus('cancelled', { note: cancelReason.trim() || null })}
+                  >
+                    {t('sellerBoard.check.confirmReject')}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {canAccept && (
+                  <Field
+                    id="accept-note"
+                    label={t('sellerBoard.check.note')}
+                    dir="auto"
+                    inputProps={{
+                      maxLength: 300,
+                      onChange: (event) => setAcceptNote(event.target.value),
+                      placeholder: t(paidAdvance ? 'sellerBoard.check.notePlaceholder' : 'sellerBoard.check.notePlaceholderCod'),
+                      value: acceptNote,
+                    }}
+                  />
+                )}
+                <div className="order-detail__button-row order-check__actions">
+                  {canAccept && (
+                    <Button
+                      loading={pending === 'accept'}
+                      disabled={busy && pending !== 'accept'}
+                      onClick={() => void acceptOrder()}
+                    >
+                      {t(paidAdvance ? 'sellerBoard.check.acceptAdvance' : 'sellerBoard.check.accept')}
+                    </Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setActionError(null)
+                      setCancelReason('')
+                      setAction('reject')
+                    }}
+                  >
+                    {t('sellerBoard.check.reject')}
+                  </Button>
+                </div>
+              </>
+            )}
+            {actionError && <p className="order-detail__error" role="alert">{actionError}</p>}
+          </section>
+        )}
 
         <section className="order-detail__section" aria-labelledby="detail-items">
           <h3 id="detail-items">{t('sellerBoard.detail.items')}</h3>
@@ -362,7 +526,7 @@ export function OrderDetailPanel({
             </dl>
           ) : <p className="order-detail__muted">{t('sellerBoard.detail.notChosen')}</p>}
 
-          {order.payment_screenshot && (
+          {order.payment_screenshot && !needsOk && (
             <div className="order-detail__screenshot">
               {screenshotOpen ? (
                 <figure>
@@ -422,8 +586,13 @@ export function OrderDetailPanel({
             {status === 'waiting' && (
               <Button variant="primary" onClick={() => onTell(tellTarget('reminder'), false)}>{t('sellerBoard.detail.remind')}</Button>
             )}
-            {status === 'confirmed' && (
+            {status === 'confirmed' && needsOk && (
               <Button variant="primary" onClick={() => onTell(tellTarget('confirmed'), false)}>{t('sellerBoard.detail.sendReceived')}</Button>
+            )}
+            {status === 'confirmed' && !needsOk && (
+              <Button variant="primary" onClick={() => onTell(tellTarget('accepted', { paidAdvance }), false)}>
+                {t('sellerBoard.detail.sendAccepted')}
+              </Button>
             )}
           </div>
         </section>
@@ -470,7 +639,9 @@ export function OrderDetailPanel({
           <section className="order-detail__section order-detail__actions" aria-labelledby="detail-actions">
             <h3 id="detail-actions">{t('sellerBoard.detail.actions')}</h3>
 
-            {action === 'dispatch' ? (
+            {needsOk ? (
+              <p className="order-detail__muted">{t('sellerBoard.detail.acceptFirst')}</p>
+            ) : action === 'dispatch' ? (
               <form className="order-detail__inline-form" noValidate onSubmit={submitDispatch}>
                 <Field
                   as="select"
@@ -589,7 +760,7 @@ export function OrderDetailPanel({
           </section>
         )}
 
-        {actionError && <p className="order-detail__error" role="alert">{actionError}</p>}
+        {actionError && !needsOk && <p className="order-detail__error" role="alert">{actionError}</p>}
 
         <section className="order-detail__section" aria-labelledby="detail-timeline">
           <h3 id="detail-timeline">{t('sellerBoard.detail.timeline')}</h3>
@@ -600,7 +771,11 @@ export function OrderDetailPanel({
               {events.map((event, index) => (
                 <li key={event.id ?? `${event.status}-${event.created_at}-${index}`}>
                   <div className="order-detail__event-head">
-                    <strong>{t(`status.seller.${event.status}` as TranslationKey)}</strong>
+                    <strong>
+                      {event.status === 'confirmed'
+                        ? t(event.actor === 'seller' ? 'sellerBoard.detail.eventAccepted' : 'sellerBoard.detail.eventPlaced')
+                        : t(`status.seller.${event.status}` as TranslationKey)}
+                    </strong>
                     <time dateTime={event.created_at}>{formatDateTime(event.created_at, lang)}</time>
                   </div>
                   {event.note && <p dir="auto">{event.note}</p>}

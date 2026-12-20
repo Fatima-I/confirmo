@@ -1,8 +1,10 @@
 import { useId } from 'react'
 
+export type StampTone = 'red' | 'green' | 'saffron'
+
 interface StampProps {
   text: string
-  tone?: 'red' | 'green'
+  tone?: StampTone
   animate?: boolean
 }
 
