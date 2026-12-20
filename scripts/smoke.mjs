@@ -393,6 +393,48 @@ async function runSmoke() {
     }, 'validation_failed')
   })
 
+  const pinShop = await step('new shop starts without a PIN', async () => {
+    const result = await rpc('create_shop', {
+      name: 'Confirmo Smoke PIN',
+      color: '#17624A',
+      logo: null,
+      whatsapp: '03001234567',
+      payment: { methods: [] },
+      language: 'en',
+      expiry_hours: 48,
+      pay_cod: true,
+      pay_advance: false,
+      advance_percent: 100,
+    })
+    extraShopSecrets.push(result.secret)
+    createdEntityIds.add(result.shop.id)
+    assert.equal(result.shop.has_pin, false)
+    const shop = await rpc('seller_get_shop', { secret: result.secret })
+    assert.equal(shop.has_pin, false)
+    return result
+  })
+
+  await step('seller_set_pin turns has_pin on and verify accepts only the right PIN', async () => {
+    await rpc('seller_set_pin', { secret: pinShop.secret, pin: '4826' })
+    const shop = await rpc('seller_get_shop', { secret: pinShop.secret })
+    assert.equal(shop.has_pin, true)
+    const verified = await rpc('seller_verify_pin', { secret: pinShop.secret, pin: '4826' })
+    assert.equal(verified, true)
+    await expectRpcError('seller_verify_pin', { secret: pinShop.secret, pin: '1111' }, 'pin_wrong')
+  })
+
+  await step('seller_reset_secret kills the old secret and the new one works', async () => {
+    const oldSecret = pinShop.secret
+    const { secret: newSecret } = await rpc('seller_reset_secret', { secret: oldSecret })
+    assert.ok(typeof newSecret === 'string' && newSecret.length > 0 && newSecret !== oldSecret)
+    // Track the new secret first so cleanup still deletes the shop if an assertion below fails.
+    extraShopSecrets[extraShopSecrets.indexOf(oldSecret)] = newSecret
+    await expectRpcError('seller_get_shop', { secret: oldSecret }, 'invalid_secret')
+    const shop = await rpc('seller_get_shop', { secret: newSecret })
+    assert.equal(shop.id, pinShop.shop.id)
+    assert.equal(shop.has_pin, true)
+  })
+
   await step('privacy: retired order_signals table is unavailable', async () => {
     const { error } = await client.from('order_signals').select('*').limit(1)
     assert.ok(error, 'order_signals unexpectedly remains readable')

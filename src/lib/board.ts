@@ -49,3 +49,30 @@ export function expiryCountdown(expiresAt: string, now: number): ExpiryCountdown
 export function itemCount(order: Pick<SellerOrder, 'items'>): number {
   return order.items.reduce((sum, item) => sum + item.quantity, 0)
 }
+
+/**
+ * Filters the board on this device: order code, customer name, phone (digits, any format),
+ * city and item names. Case is ignored.
+ */
+export function filterOrders(orders: readonly SellerOrder[], query: string): SellerOrder[] {
+  const needle = query.trim().toLocaleLowerCase()
+  if (!needle) return [...orders]
+  const digits = needle.replace(/\D/g, '')
+  return orders.filter((order) => {
+    const text = [
+      order.code,
+      order.customer_name,
+      order.city,
+      ...order.items.map((item) => `${item.name} ${item.option ?? ''}`),
+    ].filter(Boolean).join(' ').toLocaleLowerCase()
+    if (text.includes(needle)) return true
+    if (digits.length >= 3 && order.customer_phone) {
+      const phone = order.customer_phone.replace(/\D/g, '')
+      // Match 0300…, 92300… and 300… spellings of the same number.
+      const local = phone.replace(/^92/, '0')
+      const query = digits.replace(/^92/, '0')
+      return local.includes(query) || local.slice(1).includes(query)
+    }
+    return false
+  })
+}

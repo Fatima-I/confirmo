@@ -4,7 +4,6 @@ import { Sheet } from '../ui/Sheet.tsx'
 import { useToast } from '../ui/useToast.ts'
 import { MessageEditor } from './MessageEditor.tsx'
 import { useT } from '../../i18n/hooks.ts'
-import { setAutoWhatsApp } from '../../lib/autoWhatsApp.ts'
 import { copyText } from '../../lib/clipboard.ts'
 import { isValidPkPhone } from '../../lib/phone.ts'
 import {
@@ -20,6 +19,7 @@ interface TellCustomerSheetProps {
   shopName: string
   /** Offer "Don't ask again" (only for messages sent after a status change). */
   offerAutoOpen: boolean
+  /** The seller ticked "Don't ask again" and then sent or skipped. */
   onAutoOpenEnabled: () => void
   onClose: () => void
 }
@@ -37,7 +37,7 @@ export function TellCustomerSheet({ offerAutoOpen, onAutoOpenEnabled, onClose, s
   const waLink = message.trim() ? buildWaLink(hasPhone ? target.customerPhone : null, message) : null
 
   const finish = () => {
-    if (offerAutoOpen && dontAsk && setAutoWhatsApp(true)) onAutoOpenEnabled()
+    if (offerAutoOpen && dontAsk) onAutoOpenEnabled()
     onClose()
   }
 

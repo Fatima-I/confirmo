@@ -317,6 +317,7 @@ begin
       'pay_cod', v_shop.pay_cod,
       'pay_advance', v_shop.pay_advance,
       'advance_percent', v_shop.advance_percent,
+      'has_pin', v_shop.pin_hash is not null,
       'is_demo', v_shop.is_demo,
       'created_at', v_shop.created_at
     )
@@ -359,6 +360,7 @@ begin
     'pay_cod', v_shop.pay_cod,
     'pay_advance', v_shop.pay_advance,
     'advance_percent', v_shop.advance_percent,
+    'has_pin', v_shop.pin_hash is not null,
     'is_demo', v_shop.is_demo,
     'created_at', v_shop.created_at
   );
@@ -532,6 +534,7 @@ begin
     'pay_cod', v_shop.pay_cod,
     'pay_advance', v_shop.pay_advance,
     'advance_percent', v_shop.advance_percent,
+    'has_pin', v_shop.pin_hash is not null,
     'is_demo', v_shop.is_demo,
     'created_at', v_shop.created_at
   );

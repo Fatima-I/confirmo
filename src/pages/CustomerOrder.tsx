@@ -20,6 +20,7 @@ import {
   getOrderPublic,
   ApiError,
 } from '../lib/api.ts'
+import { shopTextColour } from '../lib/color.ts'
 import { findCourier } from '../lib/couriers.ts'
 import { formatDateTime, relativeTime } from '../lib/format.ts'
 import { acceptedMethods, advanceAmount, balanceAmount, orderPaymentSplit } from '../lib/payment.ts'
@@ -152,7 +153,7 @@ function OrderReceipt({
     <Paper as="article" receipt className="customer-order__receipt" aria-label={t('customerOrder.receiptHeading')}>
       <div className="customer-order__receipt-head">
         <div>
-          <p className="customer-order__receipt-shop" style={{ color: order.shop.color }}>{order.shop.name}</p>
+          <p className="customer-order__receipt-shop" style={{ color: shopTextColour(order.shop.color) }}>{order.shop.name}</p>
           <p className="customer-order__receipt-label">{t('customerOrder.receiptHeading')}</p>
           <p className="customer-order__code-label">{t('customerOrder.orderCode')}</p>
           <Ltr className="customer-order__code">{order.code}</Ltr>
@@ -571,7 +572,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
         <div className="customer-order__header-inner">
           <div className="customer-order__shop">
             {order.shop.logo && <img className="customer-order__logo" src={order.shop.logo} alt="" />}
-            <span className="customer-order__shop-name" style={{ color: order.shop.color }}>{order.shop.name}</span>
+            <span className="customer-order__shop-name" style={{ color: shopTextColour(order.shop.color) }}>{order.shop.name}</span>
           </div>
           <LanguageToggle />
         </div>

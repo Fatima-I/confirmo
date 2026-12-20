@@ -66,6 +66,8 @@ export interface Shop {
   pay_cod: boolean
   pay_advance: boolean
   advance_percent: number
+  /** True when the seller set a screen-lock PIN. */
+  has_pin: boolean
   is_demo: boolean
   created_at: string
 }

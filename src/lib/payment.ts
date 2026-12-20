@@ -42,3 +42,18 @@ export function acceptedMethods(shop: { pay_cod: boolean; pay_advance: boolean }
   if (shop.pay_advance) methods.push('advance')
   return methods.length ? methods : ['cod']
 }
+
+export const ADVANCE_PRESETS = [25, 50, 75, 100] as const
+export type AdvancePreset = (typeof ADVANCE_PRESETS)[number] | 'custom'
+
+/** Which segment shows a stored percent: a preset when it matches one, otherwise Custom. */
+export function presetForPercent(percent: number): AdvancePreset {
+  return (ADVANCE_PRESETS as readonly number[]).includes(percent) ? (percent as AdvancePreset) : 'custom'
+}
+
+/** The percent the seller chose, or NaN when the custom value is not a whole number. */
+export function percentFromPreset(preset: AdvancePreset, customPercent: string): number {
+  if (preset !== 'custom') return preset
+  const trimmed = customPercent.trim()
+  return /^\d{1,3}$/.test(trimmed) ? Number(trimmed) : Number.NaN
+}

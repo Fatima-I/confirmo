@@ -9,13 +9,20 @@ import { NewOrder } from './pages/NewOrder.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 import { Rider } from './pages/Rider.tsx'
 import { SellerBoard } from './pages/SellerBoard.tsx'
+import { NewOrderPage } from './pages/seller/NewOrderPage.tsx'
+import { SellerRoute } from './pages/seller/SellerLayout.tsx'
+import { SettingsPage } from './pages/seller/SettingsPage.tsx'
 
 function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/new" element={<NewOrder />} />
-      <Route path="/s/:secret" element={<SellerBoard />} />
+      <Route path="/s/:secret" element={<SellerRoute />}>
+        <Route index element={<SellerBoard />} />
+        <Route path="new" element={<NewOrderPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+      </Route>
       <Route path="/o/:orderId" element={<CustomerOrder />} />
       <Route path="/r/:token" element={<Rider />} />
       <Route path="/demo" element={<Demo />} />

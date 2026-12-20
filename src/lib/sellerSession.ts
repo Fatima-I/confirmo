@@ -1,3 +1,5 @@
+import { upsertSavedShop } from './shopList.ts'
+
 const SELLER_SECRET_KEY = 'confirmo.seller'
 
 export function getSellerSecret(): string | null {
@@ -53,4 +55,74 @@ export function sellerLinkFor(secret: string): string {
 
 export function customerLinkFor(orderId: string): string {
   return `${window.location.origin}/o/${encodeURIComponent(orderId)}`
+}
+
+/** Saves the current seller key and remembers the shop in this device's shop list. */
+export function setSellerSession(secret: string, shopName: string): boolean {
+  const stored = setSellerSecret(secret)
+  upsertSavedShop({ name: shopName, secret })
+  return stored
+}
+
+export function sellerPagePath(secret: string, page: '' | 'new' | 'settings' = ''): string {
+  const base = `/s/${encodeURIComponent(secret)}`
+  return page ? `${base}/${page}` : base
+}
+
+const PIN_OK_KEY = 'confirmo.pinok'
+const PIN_OK_FOR_KEY = 'confirmo.pinok.for'
+
+/**
+ * The PIN screen is passed once per browser session. The shop it was passed for is stored too,
+ * so unlocking one shop never unlocks another shop on the same device.
+ */
+export function isPinUnlocked(secret: string): boolean {
+  try {
+    return window.sessionStorage.getItem(PIN_OK_KEY) === '1'
+      && window.sessionStorage.getItem(PIN_OK_FOR_KEY) === secret
+  } catch {
+    return false
+  }
+}
+
+export function markPinUnlocked(secret: string): void {
+  try {
+    window.sessionStorage.setItem(PIN_OK_KEY, '1')
+    window.sessionStorage.setItem(PIN_OK_FOR_KEY, secret)
+  } catch {
+    // Without session storage the PIN is asked again on the next load, which is safe.
+  }
+}
+
+export function clearPinUnlocked(): void {
+  try {
+    window.sessionStorage.removeItem(PIN_OK_KEY)
+    window.sessionStorage.removeItem(PIN_OK_FOR_KEY)
+  } catch {
+    // Nothing stored.
+  }
+}
+
+const LINK_BANNER_HIDDEN_KEY = 'confirmo.linkBannerHidden'
+
+/** "Hide for now" on the save-link banner lasts for this browser session only. */
+export function isLinkBannerHidden(): boolean {
+  try {
+    return window.sessionStorage.getItem(LINK_BANNER_HIDDEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function hideLinkBannerForSession(): void {
+  try {
+    window.sessionStorage.setItem(LINK_BANNER_HIDDEN_KEY, '1')
+  } catch {
+    // The banner then simply stays hidden until this page reloads.
+  }
+}
+
+/** A screen-lock PIN is 4 to 8 digits. */
+export function isValidPin(pin: string): boolean {
+  return /^\d{4,8}$/.test(pin)
 }
