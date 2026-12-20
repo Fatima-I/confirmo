@@ -12,6 +12,9 @@ if (!url || !anonKey) {
 const client = createClient(url, anonKey)
 let sellerSecret
 let demoSecret
+let demoWaitingOrderId
+let demoSampleOrders = []
+const extraDemoSecrets = []
 const extraShopSecrets = []
 let sellerShopId
 let shopSignalKey
@@ -235,6 +238,30 @@ async function runSmoke() {
     ])
     createdEntityIds.add(demoShop.id)
     for (const order of demoOrders) createdEntityIds.add(order.id)
+    assert.equal(demoShop.is_demo, true)
+    assert.equal(demoOrders.length, 5, `demo shop lists ${demoOrders.length} orders, expected 5`)
+    demoWaitingOrderId = result.waiting_order_id
+    demoSampleOrders = demoOrders
+  })
+
+  await step('demo waiting order is public and waiting', async () => {
+    const order = await rpc('get_order_public', { order_id: demoWaitingOrderId })
+    assert.equal(order.status, 'waiting')
+    assert.equal(order.accepted, false)
+  })
+
+  await step('demo sample confirmed order waits for the seller (accepted_at null)', async () => {
+    const confirmed = demoSampleOrders.filter((order) => order.status === 'confirmed')
+    assert.equal(confirmed.length, 1, `expected one confirmed sample order, got ${confirmed.length}`)
+    assert.equal(confirmed[0].accepted_at, null)
+  })
+
+  await step('a second demo session gets a different secret', async () => {
+    const second = await rpc('demo_create_session')
+    extraDemoSecrets.push(second.secret)
+    assert.ok(second.secret)
+    assert.notEqual(second.secret, demoSecret)
+    assert.notEqual(second.waiting_order_id, demoWaitingOrderId)
   })
 
   await step('reject invalid delivered-to-dispatched transition', async () => {
@@ -553,6 +580,15 @@ try {
       console.log('PASS cleanup payment test shop')
     } catch (error) {
       console.error(`FAIL cleanup payment test shop: ${error instanceof Error ? error.message : String(error)}`)
+      process.exitCode = 1
+    }
+  }
+  for (const secret of extraDemoSecrets) {
+    try {
+      await rpc('seller_delete_shop', { secret })
+      console.log('PASS cleanup second demo shop')
+    } catch (error) {
+      console.error(`FAIL cleanup second demo shop: ${error instanceof Error ? error.message : String(error)}`)
       process.exitCode = 1
     }
   }

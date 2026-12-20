@@ -13,6 +13,7 @@ import { useSeller } from '../hooks/useSeller.ts'
 import { useLang, useT } from '../i18n/hooks.ts'
 import type { TranslationKey } from '../i18n/types.ts'
 import { BOARD_COLUMNS, filterOrders, groupByColumn, type BoardColumn } from '../lib/board.ts'
+import { isEmbedded } from '../lib/embed.ts'
 import { relativeTime } from '../lib/format.ts'
 import type { TellCustomerTarget } from '../lib/sellerMessages.ts'
 import { hideLinkBannerForSession, isLinkBannerHidden, sellerPagePath } from '../lib/sellerSession.ts'
@@ -256,7 +257,7 @@ export function SellerBoard() {
         )}
       </div>
 
-      {!linkSaved && !bannerHidden && (
+      {!isEmbedded() && !linkSaved && !bannerHidden && (
         <div className="save-link-banner">
           <SellerLinkCard
             className="save-link-banner__card"
@@ -296,7 +297,7 @@ export function SellerBoard() {
       {tell && (
         <TellCustomerSheet
           key={`${tell.target.orderId}-${tell.target.kind}`}
-          offerAutoOpen={tell.statusChange && !autoWhatsApp}
+          offerAutoOpen={tell.statusChange && !autoWhatsApp && !isEmbedded()}
           onAutoOpenEnabled={() => {
             setAutoWhatsApp(true)
           }}

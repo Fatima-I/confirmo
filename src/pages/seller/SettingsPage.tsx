@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { DangerZone } from '../../components/settings/DangerZone.tsx'
 import { NotificationSettings } from '../../components/settings/NotificationSettings.tsx'
 import { PaymentSettings } from '../../components/settings/PaymentSettings.tsx'
@@ -10,9 +10,18 @@ import { ShopSettings } from '../../components/settings/ShopSettings.tsx'
 import { SavedShopsList } from '../../components/seller/ShopSwitcher.tsx'
 import { useSeller } from '../../hooks/useSeller.ts'
 import { useT } from '../../i18n/hooks.ts'
+import { isEmbedded } from '../../lib/embed.ts'
+import { sellerPagePath } from '../../lib/sellerSession.ts'
 
-/** /s/:secret/settings: one left-aligned column of paper cards. */
+/** /s/:secret/settings. The /demo frame has no settings (no link reset, delete or PIN), so it goes to the board. */
 export function SettingsPage() {
+  const { secret } = useSeller()
+  if (isEmbedded()) return <Navigate replace to={sellerPagePath(secret)} />
+  return <SettingsContent />
+}
+
+/** One left-aligned column of paper cards. */
+function SettingsContent() {
   const t = useT()
   const { hash } = useLocation()
   const { secret, shop } = useSeller()

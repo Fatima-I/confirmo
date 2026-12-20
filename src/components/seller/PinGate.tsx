@@ -7,6 +7,7 @@ import { Paper } from '../ui/Paper.tsx'
 import { useT } from '../../i18n/hooks.ts'
 import { ApiError, sellerVerifyPin } from '../../lib/api.ts'
 import { shopTextColour } from '../../lib/color.ts'
+import { isEmbedded } from '../../lib/embed.ts'
 import { isValidPin, markPinUnlocked } from '../../lib/sellerSession.ts'
 import type { ApiErrorCode } from '../../lib/types.ts'
 
@@ -58,9 +59,11 @@ export function PinGate({ onUnlocked, secret, shopColour, shopName }: PinGatePro
 
   return (
     <div className="pin-gate">
-      <div className="pin-gate__top">
-        <LanguageToggle />
-      </div>
+      {!isEmbedded() && (
+        <div className="pin-gate__top">
+          <LanguageToggle />
+        </div>
+      )}
       <Paper className="pin-gate__paper" receipt>
         <LockKeyhole aria-hidden="true" className="pin-gate__icon" size={22} strokeWidth={1.75} />
         <p className="pin-gate__shop" style={{ color: shopTextColour(shopColour) }}>{shopName}</p>
@@ -91,7 +94,7 @@ export function PinGate({ onUnlocked, secret, shopColour, shopName }: PinGatePro
           <Button className="pin-gate__submit" loading={checking} type="submit">{t('pin.unlock')}</Button>
         </form>
         <p className="pin-gate__honest">{t('pin.honest')}</p>
-        <Link className="link-button pin-gate__other" to="/">{t('pin.useDifferentLink')}</Link>
+        {!isEmbedded() && <Link className="link-button pin-gate__other" to="/">{t('pin.useDifferentLink')}</Link>}
       </Paper>
     </div>
   )

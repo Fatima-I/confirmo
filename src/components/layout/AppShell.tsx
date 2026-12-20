@@ -2,15 +2,28 @@ import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { BRAND_NAME } from '../../config/brand.ts'
 import { useT } from '../../i18n/hooks.ts'
+import { isEmbedded } from '../../lib/embed.ts'
 import { LanguageToggle } from '../ui/LanguageToggle.tsx'
 
 interface AppShellProps {
   children: ReactNode
   className?: string
+  /** Replaces the default footer line. */
+  footer?: ReactNode
 }
 
-export function AppShell({ children, className = '' }: AppShellProps) {
+export function AppShell({ children, className = '', footer }: AppShellProps) {
   const t = useT()
+
+  // Inside the /demo frames the demo page owns the header, wordmark, footer and language toggle.
+  if (isEmbedded()) {
+    return (
+      <div className="app-shell app-shell--embedded">
+        <main className={`page-container ${className}`.trim()}>{children}</main>
+      </div>
+    )
+  }
+
   return (
     <div className="app-shell">
       <header className="site-header">
@@ -20,10 +33,14 @@ export function AppShell({ children, className = '' }: AppShellProps) {
         </div>
       </header>
       <main className={`page-container ${className}`.trim()}>{children}</main>
-      <footer className="site-footer">
-        <span className="site-footer__rule" aria-hidden="true" />
-        <span className="site-footer__brand">{BRAND_NAME}</span>
-      </footer>
+      {footer ? (
+        <footer className="site-footer site-footer--custom">{footer}</footer>
+      ) : (
+        <footer className="site-footer">
+          <span className="site-footer__rule" aria-hidden="true" />
+          <span className="site-footer__brand">{BRAND_NAME}</span>
+        </footer>
+      )}
     </div>
   )
 }

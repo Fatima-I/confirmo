@@ -7,6 +7,7 @@ import { useSeller } from '../../hooks/useSeller.ts'
 import { useT } from '../../i18n/hooks.ts'
 import { readableTextOn, shopAccentColour } from '../../lib/color.ts'
 import { unlockChime } from '../../lib/chime.ts'
+import { isEmbedded } from '../../lib/embed.ts'
 import { sellerPagePath } from '../../lib/sellerSession.ts'
 
 function navClass({ isActive }: { isActive: boolean }): string {
@@ -27,6 +28,8 @@ export function SellerNav() {
   const settingsPath = sellerPagePath(secret, 'settings')
   const count = needsAction > 0 ? String(Math.min(needsAction, 99)).padStart(2, '0') : null
   const accent = shopAccentColour(shop.color)
+  // Inside the /demo frame: no shop switching, settings, saved-link reminders or links out of the order flow.
+  const embedded = isEmbedded()
 
   const toggleChime = () => {
     const next = !muted
@@ -40,7 +43,7 @@ export function SellerNav() {
       <span className="visually-hidden">{t('sellerNav.needsAction', { count: needsAction })}</span>
     </span>
   )
-  const settingsDot = !linkSaved && (
+  const settingsDot = !embedded && !linkSaved && (
     <span className="nav-dot">
       <span className="visually-hidden">{t('sellerNav.linkWaiting')}</span>
     </span>
@@ -50,8 +53,17 @@ export function SellerNav() {
   return (
     <>
       <aside className="seller-sidebar" aria-label={t('sellerNav.label')}>
-        <Link className="seller-sidebar__wordmark" to="/">{BRAND_NAME}</Link>
-        <ShopSwitcher secret={secret} shopColour={shop.color} shopName={shop.name} />
+        {embedded ? (
+          <p className="seller-sidebar__shop">
+            <span aria-hidden="true" className="shop-mark" style={{ background: accent }} />
+            <span className="shop-switcher__name" dir="auto">{shop.name}</span>
+          </p>
+        ) : (
+          <>
+            <Link className="seller-sidebar__wordmark" to="/">{BRAND_NAME}</Link>
+            <ShopSwitcher secret={secret} shopColour={shop.color} shopName={shop.name} />
+          </>
+        )}
 
         <p className="ledger-label seller-sidebar__section">{t('sellerNav.section')}</p>
         <nav aria-label={t('sellerNav.main')}>
@@ -69,13 +81,15 @@ export function SellerNav() {
                 <span className="seller-nav-item__label">{t('sellerNav.newOrder')}</span>
               </NavLink>
             </li>
-            <li>
-              <NavLink className={navClass} to={settingsPath}>
-                <Settings aria-hidden="true" size={18} strokeWidth={1.75} />
-                <span className="seller-nav-item__label">{t('sellerNav.settings')}</span>
-                {settingsDot}
-              </NavLink>
-            </li>
+            {!embedded && (
+              <li>
+                <NavLink className={navClass} to={settingsPath}>
+                  <Settings aria-hidden="true" size={18} strokeWidth={1.75} />
+                  <span className="seller-nav-item__label">{t('sellerNav.settings')}</span>
+                  {settingsDot}
+                </NavLink>
+              </li>
+            )}
           </ul>
         </nav>
 
@@ -87,17 +101,19 @@ export function SellerNav() {
               : <Bell aria-hidden="true" size={18} strokeWidth={1.75} />}
             <span>{chimeLabel}</span>
           </button>
-          <LanguageToggle />
-          <button
-            className={`seller-sidebar__tool seller-sidebar__link-status${linkSaved ? '' : ' is-waiting'}`}
-            onClick={() => navigate(`${settingsPath}#seller-link`)}
-            type="button"
-          >
-            {linkSaved
-              ? <Check aria-hidden="true" size={18} strokeWidth={1.75} />
-              : <Link2 aria-hidden="true" size={18} strokeWidth={1.75} />}
-            <span>{linkSaved ? t('sellerNav.linkSaved') : t('sellerNav.saveLink')}</span>
-          </button>
+          {!embedded && <LanguageToggle />}
+          {!embedded && (
+            <button
+              className={`seller-sidebar__tool seller-sidebar__link-status${linkSaved ? '' : ' is-waiting'}`}
+              onClick={() => navigate(`${settingsPath}#seller-link`)}
+              type="button"
+            >
+              {linkSaved
+                ? <Check aria-hidden="true" size={18} strokeWidth={1.75} />
+                : <Link2 aria-hidden="true" size={18} strokeWidth={1.75} />}
+              <span>{linkSaved ? t('sellerNav.linkSaved') : t('sellerNav.saveLink')}</span>
+            </button>
+          )}
         </div>
       </aside>
 
@@ -122,7 +138,7 @@ export function SellerNav() {
             ? <BellOff aria-hidden="true" size={18} strokeWidth={1.75} />
             : <Bell aria-hidden="true" size={18} strokeWidth={1.75} />}
         </button>
-        <LanguageToggle />
+        {!embedded && <LanguageToggle />}
       </header>
 
       <nav className="seller-bottom-bar" aria-label={t('sellerNav.main')}>
@@ -137,13 +153,15 @@ export function SellerNav() {
           <Plus aria-hidden="true" size={20} strokeWidth={1.75} />
           <span>{t('sellerNav.newOrder')}</span>
         </NavLink>
-        <NavLink className={tabClass} to={settingsPath}>
-          <span className="seller-tab__icon">
-            <Settings aria-hidden="true" size={18} strokeWidth={1.75} />
-            {settingsDot}
-          </span>
-          <span>{t('sellerNav.settings')}</span>
-        </NavLink>
+        {!embedded && (
+          <NavLink className={tabClass} to={settingsPath}>
+            <span className="seller-tab__icon">
+              <Settings aria-hidden="true" size={18} strokeWidth={1.75} />
+              {settingsDot}
+            </span>
+            <span>{t('sellerNav.settings')}</span>
+          </NavLink>
+        )}
       </nav>
     </>
   )

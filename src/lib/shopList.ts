@@ -1,3 +1,5 @@
+import { isEmbedded } from './embed.ts'
+
 const SHOP_LIST_KEY = 'confirmo.shops'
 export const MAX_SAVED_SHOPS = 10
 
@@ -33,6 +35,8 @@ export function getSavedShops(): SavedShop[] {
 }
 
 function writeShops(shops: SavedShop[]): boolean {
+  // Embedded demo frames never add their shop to this device's list.
+  if (isEmbedded()) return false
   try {
     window.localStorage.setItem(SHOP_LIST_KEY, JSON.stringify(shops.slice(0, MAX_SAVED_SHOPS)))
     return true

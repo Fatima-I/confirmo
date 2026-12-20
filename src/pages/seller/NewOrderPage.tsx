@@ -15,7 +15,8 @@ import { useT } from '../../i18n/hooks.ts'
 import type { Lang, TranslationKey } from '../../i18n/types.ts'
 import { ApiError, sellerCreateOrder } from '../../lib/api.ts'
 import { copyText } from '../../lib/clipboard.ts'
-import { parseOrderLine, type OrderFlagReason, type ParsedOrder } from '../../lib/parseOrder.ts'
+import { isEmbedded, postOpenOrder } from '../../lib/embed.ts'
+import { EXAMPLE_ORDER_LINE, parseOrderLine, type OrderFlagReason, type ParsedOrder } from '../../lib/parseOrder.ts'
 import { isValidPkPhone, normalizePkPhone } from '../../lib/phone.ts'
 import { appendSegment, buildRecentItems } from '../../lib/recentItems.ts'
 import { defaultMessageLanguage, formatMessageAmount, type MessageLanguage } from '../../lib/sellerMessages.ts'
@@ -35,8 +36,6 @@ interface CreatedOrder {
 export interface NewOrderLocationState {
   storageFailed?: boolean
 }
-
-const EXAMPLE_ORDER = '2 kurti M 1750, dupatta 900, delivery 250'
 
 const FLAG_LABELS: Record<OrderFlagReason, TranslationKey> = {
   no_price: 'newOrder.noPriceFlag',
@@ -182,8 +181,11 @@ export function NewOrderPage() {
             template={messageTemplate}
           />
           <div className="order-success__actions">
+            {isEmbedded() && (
+              <Button onClick={() => postOpenOrder(createdOrder.orderId)}>{t('newOrder.openOnPhone')}</Button>
+            )}
             {customerWaLink && (
-              <a className="button button--primary" href={customerWaLink} rel="noreferrer" target="_blank">
+              <a className={`button ${isEmbedded() ? 'button--secondary' : 'button--primary'}`} href={customerWaLink} rel="noreferrer" target="_blank">
                 {t('newOrder.sendWhatsApp')}
               </a>
             )}
@@ -282,7 +284,7 @@ export function NewOrderPage() {
               value: orderLine,
             }}
           />
-          <Button className="order-builder__example" variant="ghost" onClick={() => setOrderLine(EXAMPLE_ORDER)}>
+          <Button className="order-builder__example" variant="ghost" onClick={() => setOrderLine(EXAMPLE_ORDER_LINE)}>
             {t('newOrder.tryExample')}
           </Button>
 

@@ -21,6 +21,7 @@ import {
   ApiError,
 } from '../lib/api.ts'
 import { shopTextColour } from '../lib/color.ts'
+import { isEmbedded } from '../lib/embed.ts'
 import { findCourier } from '../lib/couriers.ts'
 import { formatDateTime, relativeTime } from '../lib/format.ts'
 import { acceptedMethods, advanceAmount, balanceAmount, orderPaymentSplit } from '../lib/payment.ts'
@@ -284,7 +285,8 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
     setOrderOverride(null)
     if (!languageInitialized.current) {
       languageInitialized.current = true
-      setLang(result.lang)
+      // In the /demo frame the demo header's language toggle drives this page, so keep the stored language.
+      if (!isEmbedded()) setLang(result.lang)
     }
     if (!formInitialized.current) {
       formInitialized.current = true
@@ -540,8 +542,10 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
       payment: paymentLine,
     }).trim()
     const link = buildWaLink(order.shop.whatsapp, message)
-    if (link) window.location.assign(link)
-    else showToast(t('errors.unknown'))
+    if (!link) showToast(t('errors.unknown'))
+    // A framed page cannot show WhatsApp, so the demo opens it in a new tab, and only on this tap.
+    else if (isEmbedded()) window.open(link, '_blank', 'noopener,noreferrer')
+    else window.location.assign(link)
   }
 
   const fieldErrorMessage = (field: FieldName): string | undefined => {
@@ -621,7 +625,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
             {order.shop.logo && <img className="customer-order__logo" src={order.shop.logo} alt="" />}
             <span className="customer-order__shop-name" style={{ color: shopTextColour(order.shop.color) }}>{order.shop.name}</span>
           </div>
-          <LanguageToggle />
+          {!isEmbedded() && <LanguageToggle />}
         </div>
       </header>
 

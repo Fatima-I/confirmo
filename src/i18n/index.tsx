@@ -7,10 +7,11 @@ import type { Lang, TranslationKey } from './types.ts'
 
 type Dictionary = typeof en | typeof ur
 const dictionaries: Record<Lang, Dictionary> = { en, ur }
+const LANGUAGE_KEY = 'confirmo.lang'
 
 function getInitialLanguage(): Lang {
   try {
-    return window.localStorage.getItem('confirmo.lang') === 'ur' ? 'ur' : 'en'
+    return window.localStorage.getItem(LANGUAGE_KEY) === 'ur' ? 'ur' : 'en'
   } catch {
     return 'en'
   }
@@ -37,11 +38,22 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang
     document.documentElement.dir = lang === 'ur' ? 'rtl' : 'ltr'
     try {
-      window.localStorage.setItem('confirmo.lang', lang)
+      window.localStorage.setItem(LANGUAGE_KEY, lang)
     } catch {
       // The selected language still applies for this session when storage is unavailable.
     }
   }, [lang])
+
+  // Another tab or frame of this site changed the language (the /demo page drives both of its
+  // frames this way). A storage event only fires in the other documents, so this cannot loop.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== LANGUAGE_KEY) return
+      setLang(event.newValue === 'ur' ? 'ur' : 'en')
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   const value = useMemo<LanguageContextValue>(() => ({
     lang,

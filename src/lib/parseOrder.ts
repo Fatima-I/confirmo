@@ -1,3 +1,6 @@
+/** The example used by "Try an example" on the order builder and by the landing page receipt. */
+export const EXAMPLE_ORDER_LINE = '2 kurti M 1750, dupatta 900, delivery 250'
+
 export interface ParsedOrderItem {
   name: string
   option: string | null

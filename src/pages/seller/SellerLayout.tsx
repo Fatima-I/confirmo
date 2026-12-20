@@ -12,6 +12,7 @@ import { useLiveRefresh } from '../../hooks/useLiveRefresh.ts'
 import { useT } from '../../i18n/hooks.ts'
 import { ApiError, sellerGetShop, sellerListOrders, sellerTodayStats } from '../../lib/api.ts'
 import { countNeedsAction } from '../../lib/board.ts'
+import { isEmbedded } from '../../lib/embed.ts'
 import { isAutoWhatsAppOn, setAutoWhatsApp as storeAutoWhatsApp } from '../../lib/autoWhatsApp.ts'
 import { isChimeMuted, playChime, setChimeMuted, unlockChime } from '../../lib/chime.ts'
 import {
@@ -41,7 +42,7 @@ export function InvalidSellerLink() {
         </div>
         <h1>{t('sellerBoard.invalidTitle')}</h1>
         <p>{t('sellerBoard.invalidDescription')}</p>
-        <Link className="button button--primary" to="/new">{t('sellerBoard.invalidAction')}</Link>
+        {!isEmbedded() && <Link className="button button--primary" to="/new">{t('sellerBoard.invalidAction')}</Link>}
       </Paper>
     </AppShell>
   )
@@ -86,14 +87,15 @@ function SellerLayout({ secret }: { secret: string }) {
       try {
         const result = await sellerGetShop({ secret })
         if (!active) return
-        setSellerSession(secret, result.name)
+        // In the /demo frames the shop works from the URL alone and is never remembered.
+        if (!isEmbedded()) setSellerSession(secret, result.name)
         setShop(result)
         setError(null)
       } catch (reason) {
         if (!active) return
         const code = reason instanceof ApiError ? reason.code : 'unknown'
         // Only forget the stored key when it is this same invalid one; never touch another shop's key.
-        if (code === 'invalid_secret' && getSellerSecret() === secret) clearSellerSecret()
+        if (code === 'invalid_secret' && !isEmbedded() && getSellerSecret() === secret) clearSellerSecret()
         setError(code)
       }
     })
@@ -124,8 +126,10 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
   const showToast = useToast()
   const t = useT()
   const [muted, setMutedState] = useState(isChimeMuted)
-  const [autoWhatsApp, setAutoWhatsAppState] = useState(isAutoWhatsAppOn)
-  const [linkSaved, setLinkSaved] = useState(() => isSellerLinkSaved(secret))
+  const embedded = isEmbedded()
+  // The demo never opens WhatsApp by itself and has no seller link to save.
+  const [autoWhatsApp, setAutoWhatsAppState] = useState(() => !embedded && isAutoWhatsAppOn())
+  const [linkSaved, setLinkSaved] = useState(() => embedded || isSellerLinkSaved(secret))
   const [unseen, setUnseen] = useState(0)
   const [highlighted, setHighlighted] = useState<ReadonlySet<string>>(() => new Set())
   const snapshotRef = useRef<Map<string, SellerOrder['status']> | null>(null)
@@ -217,8 +221,8 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
 
   const updateShop = useCallback((next: Shop) => {
     onShopChange(next)
-    upsertSavedShop({ name: next.name, secret })
-  }, [onShopChange, secret])
+    if (!embedded) upsertSavedShop({ name: next.name, secret })
+  }, [embedded, onShopChange, secret])
 
   const setMuted = useCallback((next: boolean) => {
     setChimeMuted(next)
@@ -226,10 +230,11 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
   }, [])
 
   const setAutoWhatsApp = useCallback((on: boolean) => {
+    if (embedded) return false
     const stored = storeAutoWhatsApp(on)
     if (stored) setAutoWhatsAppState(on)
     return stored
-  }, [])
+  }, [embedded])
 
   const orders = data?.orders ?? null
   const needsAction = useMemo(() => countNeedsAction(orders ?? []), [orders])

@@ -1,3 +1,4 @@
+import { isEmbedded } from './embed.ts'
 import { upsertSavedShop } from './shopList.ts'
 
 const SELLER_SECRET_KEY = 'confirmo.seller'
@@ -11,6 +12,8 @@ export function getSellerSecret(): string | null {
 }
 
 export function setSellerSecret(secret: string): boolean {
+  // The /demo frames work from the secret in the URL only; nothing about the shop is remembered.
+  if (isEmbedded()) return false
   try {
     window.localStorage.setItem(SELLER_SECRET_KEY, secret)
     return true
@@ -20,6 +23,7 @@ export function setSellerSecret(secret: string): boolean {
 }
 
 export function clearSellerSecret(): boolean {
+  if (isEmbedded()) return false
   try {
     window.localStorage.removeItem(SELLER_SECRET_KEY)
     return true
@@ -40,6 +44,7 @@ export function isSellerLinkSaved(secret: string): boolean {
 
 /** Returns false when the browser refuses to store the flag. */
 export function setSellerLinkSaved(secret: string, saved: boolean): boolean {
+  if (isEmbedded()) return false
   try {
     if (saved) window.localStorage.setItem(sellerLinkSavedKey(secret), 'true')
     else window.localStorage.removeItem(sellerLinkSavedKey(secret))
@@ -86,6 +91,7 @@ export function isPinUnlocked(secret: string): boolean {
 }
 
 export function markPinUnlocked(secret: string): void {
+  if (isEmbedded()) return
   try {
     window.sessionStorage.setItem(PIN_OK_KEY, '1')
     window.sessionStorage.setItem(PIN_OK_FOR_KEY, secret)
@@ -115,6 +121,7 @@ export function isLinkBannerHidden(): boolean {
 }
 
 export function hideLinkBannerForSession(): void {
+  if (isEmbedded()) return
   try {
     window.sessionStorage.setItem(LINK_BANNER_HIDDEN_KEY, '1')
   } catch {
