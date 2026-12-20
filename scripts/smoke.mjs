@@ -227,7 +227,7 @@ async function runSmoke() {
       color: '#17624A',
       logo: null,
       whatsapp: '03001234567',
-      payment: { jazzcash: '03001234567' },
+      payment: { methods: [{ type: 'jazzcash', account_title: 'Smoke Seller', account_number: '03001234567' }] },
       language: 'en',
       expiry_hours: 48,
       pay_cod: true,
@@ -330,6 +330,66 @@ async function runSmoke() {
       screenshot: null,
       consented: true,
       lang: 'en',
+    }, 'validation_failed')
+  })
+
+  const paymentMethods = [
+    { type: 'jazzcash', account_title: 'Smoke Seller', account_number: '03001234567' },
+    { type: 'bank', bank_name: 'Smoke Bank', account_title: 'Smoke Seller', account_number: 'PK36SCBL0000001123456702' },
+  ]
+
+  const methodsShop = await step('create shop with jazzcash and bank payment accounts', async () => {
+    const result = await rpc('create_shop', {
+      name: 'Confirmo Smoke Accounts',
+      color: '#17624A',
+      logo: null,
+      whatsapp: '03001234567',
+      payment: { methods: paymentMethods },
+      language: 'en',
+      expiry_hours: 48,
+      pay_cod: false,
+      pay_advance: true,
+      advance_percent: 100,
+    })
+    extraShopSecrets.push(result.secret)
+    createdEntityIds.add(result.shop.id)
+    assert.deepEqual(result.shop.payment.methods, paymentMethods)
+    return result
+  })
+
+  await step('payment accounts come back from seller_get_shop and get_order_public', async () => {
+    const shop = await rpc('seller_get_shop', { secret: methodsShop.secret })
+    assert.deepEqual(shop.payment.methods, paymentMethods)
+    const order = await rpc('seller_create_order', {
+      secret: methodsShop.secret,
+      items: [{ name: 'Smoke-test shawl', option: null, quantity: 1, unit_price: 2200 }],
+      delivery_fee: 0,
+      discount: 0,
+      expiry_hours: 48,
+      customer_phone: null,
+      lang: 'en',
+    })
+    createdEntityIds.add(order.order_id)
+    const publicOrder = await rpc('get_order_public', { order_id: order.order_id })
+    assert.deepEqual(publicOrder.shop.payment.methods, paymentMethods)
+  })
+
+  await step('reject a payment account without account_number', async () => {
+    await expectRpcError('create_shop', {
+      name: 'Confirmo Smoke Bad Account',
+      color: '#17624A',
+      logo: null,
+      whatsapp: '03001234567',
+      payment: { methods: [{ type: 'easypaisa', account_title: 'Smoke Seller' }] },
+      language: 'en',
+      expiry_hours: 48,
+      pay_cod: false,
+      pay_advance: true,
+      advance_percent: 100,
+    }, 'validation_failed')
+    await expectRpcError('seller_update_shop', {
+      secret: methodsShop.secret,
+      patch: { payment: { methods: [{ type: 'bank', bank_name: 'Smoke Bank', account_number: '   ' }] } },
     }, 'validation_failed')
   })
 

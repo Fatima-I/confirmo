@@ -1,88 +1,85 @@
 import { useState } from 'react'
 import { Button } from '../ui/Button.tsx'
-import { Field } from '../ui/Field.tsx'
 import { Sheet } from '../ui/Sheet.tsx'
+import { useToast } from '../ui/useToast.ts'
+import { MessageEditor } from './MessageEditor.tsx'
 import { useT } from '../../i18n/hooks.ts'
-import {
-  buildCustomerMessage,
-  defaultMessageLanguage,
-  formatMessageAmount,
-  type CustomerMessageKind,
-  type MessageLanguage,
-} from '../../lib/sellerMessages.ts'
-import { customerLinkFor } from '../../lib/sellerSession.ts'
+import { setAutoWhatsApp } from '../../lib/autoWhatsApp.ts'
+import { copyText } from '../../lib/clipboard.ts'
 import { isValidPkPhone } from '../../lib/phone.ts'
-import type { Lang } from '../../lib/types.ts'
+import {
+  buildTargetMessage,
+  defaultMessageLanguage,
+  type MessageLanguage,
+  type TellCustomerTarget,
+} from '../../lib/sellerMessages.ts'
 import { buildWaLink } from '../../lib/whatsapp.ts'
-
-export interface TellCustomerTarget {
-  kind: CustomerMessageKind
-  orderId: string
-  code: string
-  customerName: string | null
-  customerPhone: string | null
-  total: number
-  lang: Lang
-  courier?: string | null
-  tracking?: string | null
-}
 
 interface TellCustomerSheetProps {
   target: TellCustomerTarget
   shopName: string
+  /** Offer "Don't ask again" (only for messages sent after a status change). */
+  offerAutoOpen: boolean
+  onAutoOpenEnabled: () => void
   onClose: () => void
 }
 
-export function TellCustomerSheet({ onClose, shopName, target }: TellCustomerSheetProps) {
+export function TellCustomerSheet({ offerAutoOpen, onAutoOpenEnabled, onClose, shopName, target }: TellCustomerSheetProps) {
   const t = useT()
+  const showToast = useToast()
   const [language, setLanguage] = useState<MessageLanguage>(defaultMessageLanguage(target.lang))
+  const [draft, setDraft] = useState<string | null>(null)
+  const [dontAsk, setDontAsk] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
   const hasPhone = Boolean(target.customerPhone && isValidPkPhone(target.customerPhone))
-  const message = buildCustomerMessage(t, {
-    kind: target.kind,
-    language,
-    customer: target.customerName,
-    shop: shopName,
-    code: target.code,
-    total: formatMessageAmount(target.total, t('common.rupees')),
-    link: customerLinkFor(target.orderId),
-    courier: target.courier,
-    tracking: target.tracking,
-  })
-  const waLink = buildWaLink(hasPhone ? target.customerPhone : null, message)
+  const template = buildTargetMessage(t, target, shopName, language)
+  const message = draft ?? template
+  const waLink = message.trim() ? buildWaLink(hasPhone ? target.customerPhone : null, message) : null
+
+  const finish = () => {
+    if (offerAutoOpen && dontAsk && setAutoWhatsApp(true)) onAutoOpenEnabled()
+    onClose()
+  }
+
+  const copyMessage = async () => {
+    const copied = await copyText(message)
+    setCopyFailed(!copied)
+    if (copied) showToast(t('newOrder.messageCopied'))
+  }
 
   return (
     <Sheet className="tell-sheet" labelledBy="tell-sheet-title" onClose={onClose} variant="dialog">
       <div className="tell-sheet__head">
         <h2 id="tell-sheet-title">{t('sellerBoard.tell.title')}</h2>
       </div>
-      <Field
-        as="select"
-        id="tell-sheet-language"
-        label={t('sellerBoard.tell.language')}
-        inputProps={{
-          onChange: (event) => setLanguage(event.target.value as MessageLanguage),
-          value: language,
+      <MessageEditor
+        draft={draft}
+        id="tell-sheet-message"
+        label={t('sellerBoard.tell.preview')}
+        language={language}
+        onDraftChange={setDraft}
+        onLanguageChange={(next) => {
+          setLanguage(next)
+          setDraft(null)
         }}
-      >
-        <option value="en">{t('sellerBoard.tell.english')}</option>
-        <option value="ur">{t('sellerBoard.tell.urdu')}</option>
-        <option value="roman">{t('sellerBoard.tell.roman')}</option>
-      </Field>
-      <textarea
-        aria-label={t('sellerBoard.tell.preview')}
-        className="field__control tell-sheet__preview"
-        dir={language === 'ur' ? 'rtl' : 'ltr'}
-        readOnly
-        value={message}
+        template={template}
       />
       {!hasPhone && <p className="tell-sheet__note">{t('sellerBoard.tell.noPhone')}</p>}
+      {offerAutoOpen && (
+        <label className="check-row tell-sheet__dont-ask">
+          <input checked={dontAsk} onChange={(event) => setDontAsk(event.target.checked)} type="checkbox" />
+          <span>{t('sellerBoard.tell.dontAsk')}</span>
+        </label>
+      )}
+      {copyFailed && <p className="new-order__error" role="status">{t('newOrder.copyFailed')}</p>}
       <div className="tell-sheet__actions">
         {waLink && (
-          <a className="button button--primary" href={waLink} onClick={onClose} rel="noreferrer" target="_blank">
+          <a className="button button--primary" href={waLink} onClick={finish} rel="noreferrer" target="_blank">
             {t('sellerBoard.tell.send')}
           </a>
         )}
-        <Button variant="ghost" onClick={onClose}>{t('sellerBoard.tell.skip')}</Button>
+        <Button variant="secondary" onClick={() => void copyMessage()}>{t('newOrder.copyMessage')}</Button>
+        <Button variant="ghost" onClick={finish}>{t('sellerBoard.tell.skip')}</Button>
       </div>
     </Sheet>
   )

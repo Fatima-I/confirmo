@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Plus, Search, Volume2, VolumeX, X } from 'lucide-react'
+import { BoardMenu } from '../components/seller/BoardMenu.tsx'
 import { AppShell } from '../components/layout/AppShell.tsx'
 import { OrderCard } from '../components/seller/OrderCard.tsx'
 import { OrderDetailPanel } from '../components/seller/OrderDetailPanel.tsx'
 import { SellerLinkCard } from '../components/seller/SellerLinkCard.tsx'
-import { TellCustomerSheet, type TellCustomerTarget } from '../components/seller/TellCustomerSheet.tsx'
+import { TellCustomerSheet } from '../components/seller/TellCustomerSheet.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { ErrorState } from '../components/ui/ErrorState.tsx'
 import { LanguageToggle } from '../components/ui/LanguageToggle.tsx'
@@ -19,8 +20,10 @@ import { useLang, useT } from '../i18n/hooks.ts'
 import type { TranslationKey } from '../i18n/types.ts'
 import { ApiError, sellerGetShop, sellerListOrders, sellerTodayStats } from '../lib/api.ts'
 import { BOARD_COLUMNS, groupByColumn, type BoardColumn } from '../lib/board.ts'
+import { isAutoWhatsAppOn, setAutoWhatsApp } from '../lib/autoWhatsApp.ts'
 import { isChimeMuted, playChime, setChimeMuted, unlockChime } from '../lib/chime.ts'
 import { relativeTime } from '../lib/format.ts'
+import type { TellCustomerTarget } from '../lib/sellerMessages.ts'
 import {
   clearSellerSecret,
   getSellerSecret,
@@ -125,7 +128,8 @@ function Board({ secret, shop }: { secret: string; shop: Shop }) {
   const [activeColumn, setActiveColumn] = useState<BoardColumn | null>(null)
   const [closedExpanded, setClosedExpanded] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [tellTarget, setTellTarget] = useState<TellCustomerTarget | null>(null)
+  const [tell, setTell] = useState<{ target: TellCustomerTarget; statusChange: boolean } | null>(null)
+  const [autoWhatsApp, setAutoWhatsAppState] = useState(isAutoWhatsAppOn)
   const [linkSaved, setLinkSaved] = useState(() => isSellerLinkSaved(secret))
   const [bannerHidden, setBannerHidden] = useState(false)
   const snapshotRef = useRef<StatusSnapshot | null>(null)
@@ -229,6 +233,11 @@ function Board({ secret, shop }: { secret: string; shop: Shop }) {
   const groups = useMemo(() => groupByColumn(orders), [orders])
   const currentColumn: BoardColumn = activeColumn ?? (groups.confirmed.length ? 'confirmed' : 'waiting')
   const selectedVersion = selectedId ? orders.find((order) => order.id === selectedId)?.updated_at ?? null : null
+
+  const changeAutoWhatsApp = (on: boolean) => {
+    if (setAutoWhatsApp(on)) setAutoWhatsAppState(on)
+    else showToast(t('sellerBoard.menu.saveFailed'))
+  }
 
   const toggleMute = () => {
     const next = !muted
@@ -420,6 +429,7 @@ function Board({ secret, shop }: { secret: string; shop: Shop }) {
                 ? <VolumeX aria-hidden="true" size={20} strokeWidth={1.75} />
                 : <Volume2 aria-hidden="true" size={20} strokeWidth={1.75} />}
             </button>
+            <BoardMenu autoWhatsApp={autoWhatsApp} onAutoWhatsAppChange={changeAutoWhatsApp} />
             <LanguageToggle />
           </div>
         </div>
@@ -468,14 +478,23 @@ function Board({ secret, shop }: { secret: string; shop: Shop }) {
             setSelectedId(null)
             void reload()
           }}
-          onTell={setTellTarget}
+          autoWhatsApp={autoWhatsApp}
+          onTell={(target, statusChange) => setTell({ target, statusChange })}
           orderId={selectedId}
           secret={secret}
+          shopName={shop.name}
           version={selectedVersion}
         />
       )}
-      {tellTarget && (
-        <TellCustomerSheet onClose={() => setTellTarget(null)} shopName={shop.name} target={tellTarget} />
+      {tell && (
+        <TellCustomerSheet
+          key={`${tell.target.orderId}-${tell.target.kind}`}
+          offerAutoOpen={tell.statusChange && !autoWhatsApp}
+          onAutoOpenEnabled={() => setAutoWhatsAppState(true)}
+          onClose={() => setTell(null)}
+          shopName={shop.name}
+          target={tell.target}
+        />
       )}
     </div>
   )

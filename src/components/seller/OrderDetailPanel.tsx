@@ -23,10 +23,15 @@ import { COURIERS, findCourier } from '../../lib/couriers.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { orderPaymentSplit } from '../../lib/payment.ts'
 import { formatPkPhone, normalizePkPhone, toWhatsAppNumber } from '../../lib/phone.ts'
-import { formatMessageAmount } from '../../lib/sellerMessages.ts'
+import {
+  buildTargetMessage,
+  defaultMessageLanguage,
+  formatMessageAmount,
+  type TellCustomerTarget,
+} from '../../lib/sellerMessages.ts'
 import { customerLinkFor } from '../../lib/sellerSession.ts'
 import type { ApiErrorCode, OrderStatus, SellerOrderDetail } from '../../lib/types.ts'
-import type { TellCustomerTarget } from './TellCustomerSheet.tsx'
+import { buildWaLink } from '../../lib/whatsapp.ts'
 
 type PanelAction = 'dispatch' | 'cancel' | 'delete' | null
 type NoteState = 'idle' | 'saving' | 'saved' | 'error'
@@ -42,14 +47,28 @@ interface OrderDetailPanelProps {
   onClose: () => void
   onChanged: () => void
   onDeleted: () => void
-  onTell: (target: TellCustomerTarget) => void
+  /** Ask the seller whether to message the customer; statusChange is true right after a status change. */
+  onTell: (target: TellCustomerTarget, statusChange: boolean) => void
+  /** Open WhatsApp straight after a status change instead of asking. */
+  autoWhatsApp: boolean
+  shopName: string
 }
 
 function errorCode(error: unknown): ApiErrorCode {
   return error instanceof ApiError ? error.code : 'unknown'
 }
 
-export function OrderDetailPanel({ onChanged, onClose, onDeleted, onTell, orderId, secret, version }: OrderDetailPanelProps) {
+export function OrderDetailPanel({
+  autoWhatsApp,
+  onChanged,
+  onClose,
+  onDeleted,
+  onTell,
+  orderId,
+  secret,
+  shopName,
+  version,
+}: OrderDetailPanelProps) {
   const t = useT()
   const { lang } = useLang()
   const showToast = useToast()
@@ -176,6 +195,14 @@ export function OrderDetailPanel({ onChanged, onClose, onDeleted, onTell, orderI
     status: SellerTransition,
     extra: { note?: string | null; courier?: string | null; tracking_number?: string | null } = {},
   ) => {
+    // Browsers only allow a new tab during the click itself, so open it before the request
+    // and point it at WhatsApp once the status is saved.
+    const customerNumber = toWhatsAppNumber(order.customer_phone)
+    let waWindow: Window | null = null
+    if (autoWhatsApp && customerNumber) {
+      waWindow = window.open('', '_blank')
+      if (waWindow) waWindow.opener = null
+    }
     setPending(status)
     setActionError(null)
     setChangedNotice(false)
@@ -191,8 +218,18 @@ export function OrderDetailPanel({ onChanged, onClose, onDeleted, onTell, orderI
       resetForms()
       reloadDetail()
       onChanged()
-      onTell(tellTarget(status, { courier: extra.courier ?? null, tracking: extra.tracking_number ?? null }))
+      const target = tellTarget(status, { courier: extra.courier ?? null, tracking: extra.tracking_number ?? null })
+      const waLink = waWindow
+        ? buildWaLink(order.customer_phone, buildTargetMessage(t, target, shopName, defaultMessageLanguage(order.lang)))
+        : null
+      if (waWindow && waLink && !waWindow.closed) {
+        waWindow.location.href = waLink
+      } else {
+        waWindow?.close()
+        onTell(target, true)
+      }
     } catch (error) {
+      waWindow?.close()
       const code = errorCode(error)
       if (code === 'invalid_transition') {
         resetForms()
@@ -383,10 +420,10 @@ export function OrderDetailPanel({ onChanged, onClose, onDeleted, onTell, orderI
               {t('sellerBoard.detail.copyLink')}
             </Button>
             {status === 'waiting' && (
-              <Button variant="primary" onClick={() => onTell(tellTarget('reminder'))}>{t('sellerBoard.detail.remind')}</Button>
+              <Button variant="primary" onClick={() => onTell(tellTarget('reminder'), false)}>{t('sellerBoard.detail.remind')}</Button>
             )}
             {status === 'confirmed' && (
-              <Button variant="primary" onClick={() => onTell(tellTarget('confirmed'))}>{t('sellerBoard.detail.sendReceived')}</Button>
+              <Button variant="primary" onClick={() => onTell(tellTarget('confirmed'), false)}>{t('sellerBoard.detail.sendReceived')}</Button>
             )}
           </div>
         </section>

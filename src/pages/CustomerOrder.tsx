@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell.tsx'
+import { PaymentAccountCards } from '../components/PaymentAccountCards.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { ErrorState } from '../components/ui/ErrorState.tsx'
 import { Field } from '../components/ui/Field.tsx'
@@ -22,6 +23,7 @@ import {
 import { findCourier } from '../lib/couriers.ts'
 import { formatDateTime, relativeTime } from '../lib/format.ts'
 import { acceptedMethods, advanceAmount, balanceAmount, orderPaymentSplit } from '../lib/payment.ts'
+import { paymentAccountsOf } from '../lib/paymentMethods.ts'
 import { formatPkPhone, isValidPkPhone, normalizePkPhone } from '../lib/phone.ts'
 import type { ApiErrorCode, OrderStatus, PaymentMethod, PublicOrder } from '../lib/types.ts'
 import { buildWaLink } from '../lib/whatsapp.ts'
@@ -134,13 +136,16 @@ function OrderReceipt({
   stamp,
   stampTone,
   animateStamp,
+  onCopyAccount,
 }: {
   order: PublicOrder
   stamp: string | null
   stampTone: 'red' | 'green'
   animateStamp: boolean
+  onCopyAccount?: (value: string) => void
 }) {
   const t = useT()
+  const receiptAccounts = paymentAccountsOf(order.shop.payment)
   const items = [...order.items].sort((a, b) => a.position - b.position)
   const paymentSplit = order.status === 'waiting' ? null : orderPaymentSplit(order)
   return (
@@ -192,6 +197,12 @@ function OrderReceipt({
             <div><dt>{t('customerOrder.summaryCod')}</dt><dd><Money amount={paymentSplit.total} /></dd></div>
           )}
         </dl>
+      )}
+      {paymentSplit?.kind === 'advance' && order.status === 'confirmed' && receiptAccounts.length > 0 && (
+        <section className="customer-order__receipt-accounts" aria-labelledby="receipt-accounts-title">
+          <p className="customer-order__receipt-accounts-title" id="receipt-accounts-title">{t('customerOrder.payToTitle')}</p>
+          <PaymentAccountCards accounts={receiptAccounts} onCopy={onCopyAccount} />
+        </section>
       )}
     </Paper>
   )
@@ -502,13 +513,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
     return undefined
   }
 
-  const paymentDetails = [
-    { key: 'jazzcash', label: t('customerOrder.jazzCash'), value: order.shop.payment.jazzcash },
-    { key: 'easypaisa', label: t('customerOrder.easypaisa'), value: order.shop.payment.easypaisa },
-    { key: 'bank_name', label: t('customerOrder.bankName'), value: order.shop.payment.bank_name },
-    { key: 'bank_account', label: t('customerOrder.accountNumber'), value: order.shop.payment.bank_account },
-    { key: 'account_title', label: t('customerOrder.accountTitle'), value: order.shop.payment.account_title },
-  ].filter((detail): detail is typeof detail & { value: string } => Boolean(detail.value?.trim()))
+  const paymentAccounts = paymentAccountsOf(order.shop.payment)
 
   const advancePercent = order.shop.advance_percent
   const advanceNow = advanceAmount(order.total, advancePercent)
@@ -594,6 +599,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
               stamp={stampText}
               stampTone={stampTone}
               animateStamp={justConfirmed && activeStatus === 'confirmed'}
+              onCopyAccount={(value) => void handleCopy(value, t('customerOrder.paymentCopied'))}
             />
 
             {isWaiting && (
@@ -749,24 +755,10 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
                     <p>
                       <Template text={t('customerOrder.advanceDescription')} values={{ amount: <Money amount={advanceNow} /> }} />
                     </p>
-                    {paymentDetails.length > 0 && (
-                      <dl className="customer-order__payment-details">
-                        {paymentDetails.map((detail) => (
-                          <div key={detail.key}>
-                            <dt>{detail.label}</dt>
-                            <dd><Ltr>{detail.value}</Ltr></dd>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              aria-label={t('customerOrder.copyPayment', { label: detail.label })}
-                              onClick={() => void handleCopy(detail.value, t('customerOrder.paymentCopied'))}
-                            >
-                              {t('common.copy')}
-                            </Button>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
+                    <PaymentAccountCards
+                      accounts={paymentAccounts}
+                      onCopy={(value) => void handleCopy(value, t('customerOrder.paymentCopied'))}
+                    />
                     <p className="customer-order__advance-note">{t('customerOrder.advanceConfirmNote', { shop: order.shop.name })}</p>
                     <Field
                       id="payment-screenshot"

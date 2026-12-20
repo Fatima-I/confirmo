@@ -24,12 +24,33 @@ export type ApiErrorCode =
   | 'network'
   | 'unknown'
 
+export type PaymentAccountType = 'jazzcash' | 'easypaisa' | 'sadapay' | 'nayapay' | 'bank' | 'other'
+
+/** One account a customer can send an advance to. Every value is a string of at most 200 characters. */
+export interface PaymentAccount {
+  type: PaymentAccountType
+  label?: string
+  bank_name?: string
+  account_title?: string
+  account_number: string
+}
+
+/**
+ * Stored shop payment details. New shops write only `methods` (at most 10).
+ * Older shops may still carry the flat keys; read them through paymentAccountsOf().
+ */
 export interface PaymentDetails {
+  methods?: PaymentAccount[]
   jazzcash?: string | null
   easypaisa?: string | null
   bank_name?: string | null
   bank_account?: string | null
   account_title?: string | null
+}
+
+/** Shape the app always writes. */
+export interface PaymentDetailsInput {
+  methods: PaymentAccount[]
 }
 
 export interface Shop {
@@ -176,7 +197,7 @@ export interface CreateShopArgs {
   color: string
   logo: string | null
   whatsapp: string
-  payment: PaymentDetails
+  payment: PaymentDetailsInput
   language: Lang
   expiry_hours: number
   pay_cod?: boolean
@@ -191,7 +212,7 @@ export interface SellerSecretArgs {
 
 export interface SellerUpdateShopArgs extends SellerSecretArgs {
   patch: Partial<Omit<Pick<Shop, 'name' | 'color' | 'logo' | 'whatsapp' | 'payment' | 'language' | 'default_expiry_hours' | 'pay_cod' | 'pay_advance' | 'advance_percent'>, 'payment'>> & {
-    payment?: PaymentDetails | null
+    payment?: PaymentDetailsInput | null
   }
 }
 

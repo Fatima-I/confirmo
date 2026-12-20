@@ -754,7 +754,6 @@ textarea.field__control {
 }
 
 .shop-setup__form,
-.shop-setup__payment-fields,
 .order-builder__option-fields {
   display: grid;
   gap: 1rem;
@@ -807,12 +806,10 @@ textarea.field__control {
   background: var(--swatch-colour);
 }
 
-.shop-setup__payment,
 .order-builder__options {
   border-block: 1px dashed #CFC4A6;
 }
 
-.shop-setup__payment summary,
 .order-builder__options summary {
   display: flex;
   min-height: 52px;
@@ -822,7 +819,6 @@ textarea.field__control {
   font-weight: 600;
 }
 
-.shop-setup__payment-fields,
 .order-builder__option-fields {
   padding-block: 0.25rem 1rem;
 }
@@ -1184,20 +1180,6 @@ textarea.field__control {
   margin-block-end: 0;
   color: #0E3B2A;
   font-size: 1.55rem;
-}
-
-.order-success__message-preview {
-  min-height: 8rem;
-  resize: vertical;
-}
-
-.order-success__message-preview[dir="ltr"] {
-  font-family: "IBM Plex Sans", sans-serif;
-}
-
-.order-success__message-preview[dir="rtl"] {
-  font-family: "Noto Naskh Arabic", serif;
-  line-height: 1.7;
 }
 
 .order-success__actions,
@@ -1695,43 +1677,6 @@ textarea.field__control {
   font-size: 0.92rem;
 }
 
-.customer-order__payment-details {
-  display: grid;
-  gap: 0.65rem;
-  margin: 0;
-}
-
-.customer-order__payment-details > div {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.15rem 0.5rem;
-  padding-block-end: 0.55rem;
-  border-block-end: 1px dashed #CFC4A6;
-}
-
-.customer-order__payment-details dt {
-  color: #6B6454;
-  font-size: 0.85rem;
-}
-
-.customer-order__payment-details dd {
-  min-width: 0;
-  grid-column: 1;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 0.92rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.customer-order__payment-details .button {
-  min-height: 48px;
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
 .customer-order__screenshot {
   display: flex;
   align-items: center;
@@ -2093,7 +2038,7 @@ textarea.field__control {
 .pay-setup__card {
   display: grid;
   min-height: 72px;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.75rem;
   padding: 0.85rem;
@@ -2118,22 +2063,6 @@ textarea.field__control {
   box-shadow: 1px 1px 0 #17624A;
 }
 
-.pay-setup__card-check {
-  display: inline-grid;
-  width: 1.5rem;
-  height: 1.5rem;
-  place-items: center;
-  border: 1.5px solid #6B6454;
-  border-radius: 2px;
-  background: #F4EDDC;
-  color: #F4EDDC;
-}
-
-.pay-setup__card[aria-pressed="true"] .pay-setup__card-check {
-  border-color: #17624A;
-  background: #17624A;
-}
-
 .pay-setup__card-copy {
   display: grid;
   gap: 0.2rem;
@@ -2146,18 +2075,6 @@ textarea.field__control {
 .pay-setup__card-description {
   color: #6B6454;
   font-size: 0.9rem;
-}
-
-.pay-setup__card-state {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #6B6454;
-}
-
-.pay-setup__card[aria-pressed="true"] .pay-setup__card-state {
-  color: #0E3B2A;
 }
 
 .pay-setup__hint {
@@ -2248,8 +2165,7 @@ textarea.field__control {
   outline-offset: 2px;
 }
 
-[dir="rtl"] .pay-setup__segment > span,
-[dir="rtl"] .pay-setup__card-state {
+[dir="rtl"] .pay-setup__segment > span {
   font-family: "Noto Naskh Arabic", serif;
   letter-spacing: 0;
   text-transform: none;
@@ -2272,20 +2188,6 @@ textarea.field__control {
 .pay-setup__example .money {
   font-weight: 600;
   white-space: nowrap;
-}
-
-.shop-setup__payment--required {
-  display: grid;
-  gap: 0.5rem;
-  padding-block-start: 0.85rem;
-}
-
-.shop-setup__payment-title {
-  margin: 0;
-  color: #0E3B2A;
-  font-family: "IBM Plex Sans", sans-serif;
-  font-size: 1rem;
-  font-weight: 600;
 }
 
 [dir="rtl"] .pay-setup__title {
@@ -3271,21 +3173,6 @@ textarea.field__control {
   margin-block-start: 1rem;
 }
 
-.tell-sheet__preview {
-  min-height: 9rem;
-  margin-block-start: 0.85rem;
-  resize: vertical;
-}
-
-.tell-sheet__preview[dir="ltr"] {
-  font-family: "IBM Plex Sans", sans-serif;
-}
-
-.tell-sheet__preview[dir="rtl"] {
-  font-family: "Noto Naskh Arabic", serif;
-  line-height: 1.8;
-}
-
 .tell-sheet__note {
   margin-block: 0.6rem 0;
   color: #6B6454;
@@ -3425,5 +3312,674 @@ textarea.field__control {
 @media (max-width: 1023px) {
   .board__closed-toggle {
     display: none;
+  }
+}
+
+/* ───────────── Visual on/off switch (no words) ───────────── */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 2.75rem;
+  height: 1.5rem;
+  flex: 0 0 auto;
+  border: 1.5px solid #6B6454;
+  border-radius: 2px;
+  background: #EAE0C8;
+}
+
+.switch > span {
+  position: absolute;
+  inset-block-start: 0.15rem;
+  inset-inline-start: 0.15rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 2px;
+  background: #6B6454;
+  transition: inset-inline-start 160ms ease, background-color 160ms ease;
+}
+
+[aria-pressed="true"] > .switch,
+[aria-checked="true"] > .switch {
+  border-color: #17624A;
+  background: #17624A;
+}
+
+[aria-pressed="true"] > .switch > span,
+[aria-checked="true"] > .switch > span {
+  inset-inline-start: calc(100% - 0.95rem - 0.15rem);
+  background: #F4EDDC;
+}
+
+/* ───────────── Shop setup: two columns on desktop ───────────── */
+.shop-setup__columns,
+.shop-setup__column {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  align-content: start;
+}
+
+.shop-setup__columns {
+  gap: 1.75rem;
+}
+
+.shop-setup__column-title {
+  margin: 0;
+  color: #0E3B2A;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.shop-setup__column--payment {
+  padding-block-start: 1.5rem;
+  border-block-start: 1px dashed #CFC4A6;
+}
+
+.shop-setup__footer {
+  display: grid;
+  gap: 0.75rem;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px dashed #CFC4A6;
+}
+
+@media (min-width: 1024px) {
+  .new-order--setup .shop-setup {
+    width: min(100%, 960px);
+  }
+
+  .shop-setup__columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2.25rem;
+  }
+
+  .shop-setup__column--payment {
+    padding-block-start: 0;
+    padding-inline-start: 2.25rem;
+    border-block-start: 0;
+    border-inline-start: 1px dashed #CFC4A6;
+  }
+
+  .new-order--setup .pay-setup__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shop-setup__submit {
+    width: auto;
+    min-width: 18rem;
+    justify-self: end;
+  }
+}
+
+/* ───────────── Payment accounts editor ───────────── */
+.pay-accounts {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px dashed #CFC4A6;
+}
+
+.pay-accounts__title {
+  margin: 0;
+  color: #0E3B2A;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.pay-accounts__intro {
+  margin: 0;
+  color: #6B6454;
+  font-size: 0.95rem;
+}
+
+.pay-accounts__chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.pay-accounts__chip {
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #CFC4A6;
+  border-radius: 2px;
+  background: #F4EDDC;
+  color: #1F1D18;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 80ms ease;
+}
+
+.pay-accounts__chip[aria-pressed="true"] {
+  border-color: #17624A;
+  background: #DCE9DF;
+  box-shadow: 2px 2px 0 #17624A;
+}
+
+.pay-accounts__chip:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.pay-accounts__chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.pay-accounts__chip--confirm,
+.pay-accounts__chip--confirm[aria-pressed="true"] {
+  border-color: #B3261E;
+  background: #EAE0C8;
+  color: #B3261E;
+  box-shadow: 2px 2px 0 #B3261E;
+}
+
+.pay-accounts__chip-check {
+  display: inline-grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1.5px solid #6B6454;
+  border-radius: 2px;
+  background: #F4EDDC;
+  color: #F4EDDC;
+}
+
+.pay-accounts__chip[aria-pressed="true"] .pay-accounts__chip-check {
+  border-color: #17624A;
+  background: #17624A;
+}
+
+.pay-accounts__chip--confirm .pay-accounts__chip-check {
+  border-color: #B3261E;
+  background: #B3261E;
+}
+
+.pay-accounts__chip-label {
+  min-width: 0;
+  flex: 1;
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pay-accounts__chip-count {
+  color: #0E3B2A;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-accounts__cards {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.pay-accounts__card-group {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.pay-accounts__card {
+  display: grid;
+  min-width: 0;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0.85rem 0.9rem 1rem;
+  border: 1px solid #1F1D18;
+  border-inline-start: 4px solid #17624A;
+  border-radius: 2px;
+  background: #F4EDDC;
+  box-shadow: 3px 3px 0 #CFC4A6;
+}
+
+.pay-accounts__card-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pay-accounts__card-head h4 {
+  min-width: 0;
+  margin: 0;
+  color: #0E3B2A;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+[dir="rtl"] .pay-accounts__card-head h4 {
+  font-family: "Noto Nastaliq Urdu", serif;
+  line-height: 1.9;
+}
+
+.pay-accounts__remove {
+  display: inline-flex;
+  min-height: 48px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+  padding-inline: 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #6B6454;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.pay-accounts__remove:hover {
+  color: #B3261E;
+}
+
+.pay-accounts__remove--confirm {
+  border-color: #B3261E;
+  background: #EAE0C8;
+  color: #B3261E;
+  font-weight: 600;
+}
+
+.pay-accounts__fields {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.pay-accounts__limit {
+  margin: 0;
+  padding-inline-start: 0.65rem;
+  border-inline-start: 3px solid #E8A317;
+  color: #1F1D18;
+  font-size: 0.92rem;
+}
+
+.link-button {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-self: start;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #17624A;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.link-button:hover {
+  color: #0E3B2A;
+}
+
+@media (min-width: 1024px) {
+  .pay-accounts__chips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ───────────── Editable WhatsApp message ───────────── */
+.message-editor {
+  display: grid;
+  min-width: 0;
+  gap: 0.85rem;
+}
+
+.message-editor__text {
+  display: grid;
+  min-width: 0;
+  gap: 0.4rem;
+}
+
+.message-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.message-editor__edited {
+  padding: 0.1rem 0.45rem;
+  border: 1px solid #17624A;
+  border-radius: 2px;
+  background: #DCE9DF;
+  color: #0E3B2A;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+[dir="rtl"] .message-editor__edited {
+  font-family: "Noto Naskh Arabic", serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+textarea.message-editor__textarea {
+  min-height: calc(4 * 1.6em + 1.4rem);
+  font-size: 16px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.message-editor__textarea[dir="ltr"] {
+  font-family: "IBM Plex Sans", sans-serif;
+}
+
+.message-editor__textarea[dir="rtl"] {
+  font-family: "Noto Naskh Arabic", serif;
+  line-height: 1.8;
+}
+
+.message-editor__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+
+.tell-sheet .message-editor {
+  margin-block-start: 1rem;
+}
+
+.tell-sheet .message-editor .field {
+  margin-block-start: 0;
+}
+
+.check-row {
+  display: flex;
+  min-height: 48px;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding-block: 0.65rem;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.check-row input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  margin: 0.15rem 0 0;
+  accent-color: #17624A;
+}
+
+/* ───────────── Board settings menu ───────────── */
+.board-menu {
+  position: relative;
+}
+
+.board-menu > .icon-button[aria-expanded="true"] {
+  border-color: #1F1D18;
+  background: #EAE0C8;
+}
+
+.board-menu__panel {
+  position: absolute;
+  z-index: 40;
+  inset-block-start: calc(100% + 0.4rem);
+  inset-inline-end: -3.5rem;
+  display: grid;
+  width: min(20rem, calc(100vw - 2rem));
+  gap: 0.55rem;
+  padding: 0.9rem;
+  border: 1px solid #1F1D18;
+  border-radius: 2px;
+  background: #F4EDDC;
+  box-shadow: 4px 4px 0 #1F1D18;
+}
+
+.board-menu__title {
+  margin: 0;
+  color: #6B6454;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+[dir="rtl"] .board-menu__title {
+  font-family: "Noto Naskh Arabic", serif;
+  font-size: 0.9rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.board-menu__toggle {
+  display: grid;
+  width: 100%;
+  min-height: 56px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #CFC4A6;
+  border-radius: 2px;
+  background: #F4EDDC;
+  color: #1F1D18;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+
+.board-menu__toggle[aria-checked="true"] {
+  border-color: #17624A;
+  background: #DCE9DF;
+}
+
+.board-menu__toggle-copy {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.board-menu__state {
+  color: #6B6454;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.board-menu__hint {
+  margin: 0;
+  color: #6B6454;
+  font-size: 0.88rem;
+}
+
+/* ───────────── Recent items in the order builder ───────────── */
+.recent-items {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+  margin-block-end: 0.9rem;
+}
+
+.recent-items__title {
+  margin: 0;
+  color: #6B6454;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.recent-items__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-items__list > li {
+  max-width: 100%;
+}
+
+.recent-items__chip {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 48px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.35rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid #CFC4A6;
+  border-radius: 2px;
+  background: #EAE0C8;
+  box-shadow: 2px 2px 0 #CFC4A6;
+  color: #1F1D18;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: start;
+}
+
+.recent-items__chip:hover {
+  border-color: #17624A;
+}
+
+.recent-items__chip:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.recent-items__chip .money {
+  font-family: "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* ───────────── Payment accounts on the customer page ───────────── */
+.pay-account-cards {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pay-account-card {
+  min-width: 0;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid #1F1D18;
+  border-inline-start: 4px solid #17624A;
+  border-radius: 2px;
+  background: #F4EDDC;
+  box-shadow: 3px 3px 0 #CFC4A6;
+}
+
+.pay-account-card__name {
+  margin: 0 0 0.5rem;
+  color: #0E3B2A;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+[dir="rtl"] .pay-account-card__name {
+  font-family: "Noto Nastaliq Urdu", serif;
+  line-height: 1.9;
+}
+
+.pay-account-card__rows {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.pay-account-card__row {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.1rem 0.6rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px dashed #CFC4A6;
+}
+
+.pay-account-card__row:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.pay-account-card__row dt {
+  grid-column: 1;
+  color: #6B6454;
+  font-size: 0.85rem;
+}
+
+.pay-account-card__row dd {
+  min-width: 0;
+  grid-column: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pay-account-card__row--number dd {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 1.02rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.pay-account-card__copy {
+  min-height: 48px;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.customer-order__receipt-accounts {
+  display: grid;
+  gap: 0.6rem;
+  margin-block-start: 1rem;
+  padding-block-start: 0.85rem;
+  border-block-start: 1px dashed #CFC4A6;
+}
+
+.customer-order__receipt-accounts-title {
+  margin: 0;
+  color: #6B6454;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+@media print {
+  .pay-account-card__copy {
+    display: none !important;
+  }
+
+  .pay-account-card {
+    break-inside: avoid;
+    border: 1px solid #000 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch > span,
+  .pay-accounts__chip,
+  .recent-items__chip {
+    transition: none;
+  }
+
+  .pay-accounts__chip:active:not(:disabled),
+  .recent-items__chip:active {
+    transform: none;
   }
 }

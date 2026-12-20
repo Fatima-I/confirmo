@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/ui/Button.tsx'
 import { Divider } from '../components/ui/Divider.tsx'
@@ -14,20 +14,23 @@ import { Template } from '../components/ui/Template.tsx'
 import { useToast } from '../components/ui/useToast.ts'
 import { AppShell } from '../components/layout/AppShell.tsx'
 import { SellerLinkCard } from '../components/seller/SellerLinkCard.tsx'
-import { Check } from 'lucide-react'
+import { MessageEditor } from '../components/seller/MessageEditor.tsx'
+import { PaymentMethodsEditor } from '../components/PaymentMethodsEditor.tsx'
 import { useLang, useT } from '../i18n/hooks.ts'
 import type { Lang, TranslationKey } from '../i18n/types.ts'
-import { ApiError, createShop, sellerCreateOrder, sellerGetShop } from '../lib/api.ts'
-import type { ApiErrorCode, PaymentDetails, Shop } from '../lib/types.ts'
+import { ApiError, createShop, sellerCreateOrder, sellerGetShop, sellerListOrders } from '../lib/api.ts'
+import type { ApiErrorCode, Shop } from '../lib/types.ts'
 import { copyText } from '../lib/clipboard.ts'
 import { clearSellerSecret, getSellerSecret, isSellerLinkSaved, setSellerSecret } from '../lib/sellerSession.ts'
 import { isValidPkPhone, normalizePkPhone, toWhatsAppNumber } from '../lib/phone.ts'
 import { buildWaLink } from '../lib/whatsapp.ts'
 import { parseOrderLine, type OrderFlagReason, type ParsedOrder } from '../lib/parseOrder.ts'
 import { advanceAmount, balanceAmount, isValidAdvancePercent, MAX_ADVANCE_PERCENT, MIN_ADVANCE_PERCENT } from '../lib/payment.ts'
+import { accountsFromDrafts, draftsAreValid, type PaymentAccountDraft } from '../lib/paymentMethods.ts'
+import { appendSegment, buildRecentItems, type RecentItem } from '../lib/recentItems.ts'
+import { defaultMessageLanguage, type MessageLanguage } from '../lib/sellerMessages.ts'
 
 type Screen = 'loading' | 'setup' | 'builder' | 'load-error'
-type MessageLanguage = 'en' | 'ur' | 'roman'
 type SetupPayMethod = 'cod' | 'advance'
 type AdvancePreset = (typeof ADVANCE_PRESETS)[number] | 'custom'
 
@@ -75,11 +78,6 @@ function formatMessageTotal(amount: number, rupeesLabel: string): string {
   return `${rupeesLabel} ${new Intl.NumberFormat('en-PK', { maximumFractionDigits: 0 }).format(amount)}`
 }
 
-function optionalPaymentValue(value: string | null | undefined): string | null {
-  const trimmed = value?.trim()
-  return trimmed ? trimmed : null
-}
-
 export function NewOrder() {
   const t = useT()
   const { lang } = useLang()
@@ -95,7 +93,7 @@ export function NewOrder() {
   const [shopPhone, setShopPhone] = useState('')
   const [shopColour, setShopColour] = useState<string>(SHOP_COLOURS[0].value)
   const [shopLanguage, setShopLanguage] = useState<Lang>(lang)
-  const [payment, setPayment] = useState<PaymentDetails>({})
+  const [paymentDrafts, setPaymentDrafts] = useState<PaymentAccountDraft[]>([])
   const [payCod, setPayCod] = useState(true)
   const [payAdvance, setPayAdvance] = useState(false)
   const [payKeepOneHint, setPayKeepOneHint] = useState(false)
@@ -111,6 +109,10 @@ export function NewOrder() {
   const [createError, setCreateError] = useState<ApiErrorCode | null>(null)
   const [createdOrder, setCreatedOrder] = useState<CreatedOrder | null>(null)
   const [messageLanguage, setMessageLanguage] = useState<MessageLanguage>('roman')
+  const [messageDraft, setMessageDraft] = useState<string | null>(null)
+  const [recentItems, setRecentItems] = useState<RecentItem[]>([])
+  const recentLoadedFor = useRef<string | null>(null)
+  const orderLineRef = useRef<HTMLTextAreaElement>(null)
   const [sellerLinkSaved, setSellerLinkSaved] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
 
@@ -131,7 +133,7 @@ export function NewOrder() {
       setShop(currentShop)
       setExpiryHours(defaultExpiry(currentShop.default_expiry_hours))
       setCustomerLanguage(currentShop.language)
-      setMessageLanguage(currentShop.language === 'en' ? 'roman' : 'ur')
+      setMessageLanguage(defaultMessageLanguage(currentShop.language))
       setScreen('builder')
     } catch (error) {
       const code = apiErrorCode(error)
@@ -154,18 +156,30 @@ export function NewOrder() {
     return () => window.clearTimeout(timer)
   }, [loadShop])
 
+  useEffect(() => {
+    if (screen !== 'builder' || !secret || recentLoadedFor.current === secret) return
+    recentLoadedFor.current = secret
+    let active = true
+    sellerListOrders({ secret })
+      .then((orders) => {
+        if (active) setRecentItems(buildRecentItems(orders))
+      })
+      .catch(() => {
+        // Recent items are a shortcut only; the builder works the same without them.
+        if (active) setRecentItems([])
+      })
+    return () => {
+      active = false
+    }
+  }, [screen, secret])
+
   const parsedOrder: ParsedOrder = useMemo(() => parseOrderLine(orderLine), [orderLine])
 
   const advancePercent = advancePreset === 'custom'
     ? (/^\d{1,3}$/.test(customPercent.trim()) ? Number(customPercent.trim()) : Number.NaN)
     : advancePreset
   const advancePercentValid = isValidAdvancePercent(advancePercent)
-  const hasPaymentAccount = Boolean(
-    optionalPaymentValue(payment.jazzcash)
-    || optionalPaymentValue(payment.easypaisa)
-    || optionalPaymentValue(payment.bank_account),
-  )
-  const paymentAccountMissing = payAdvance && !hasPaymentAccount
+  const paymentAccountsValid = draftsAreValid(paymentDrafts)
 
   const togglePayMethod = (method: SetupPayMethod) => {
     const isOn = method === 'cod' ? payCod : payAdvance
@@ -179,14 +193,28 @@ export function NewOrder() {
     else setPayAdvance(!isOn)
   }
 
+  const focusFirstSetupError = () => {
+    window.setTimeout(() => {
+      const invalid = document.querySelector<HTMLElement>('.shop-setup__form [aria-invalid="true"]')
+      if (invalid) invalid.focus()
+      else document.querySelector('.shop-setup__form .field__error')?.scrollIntoView({ block: 'center' })
+    }, 0)
+  }
+
   const handleShopSetup = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setSetupAttempted(true)
     setSetupError(null)
     const trimmedName = shopName.trim()
-    if (!trimmedName || trimmedName.length > 60 || !isValidPkPhone(shopPhone)) return
+    if (!trimmedName || trimmedName.length > 60 || !isValidPkPhone(shopPhone)) {
+      focusFirstSetupError()
+      return
+    }
     if (!payCod && !payAdvance) return
-    if (payAdvance && (!advancePercentValid || !hasPaymentAccount)) return
+    if (payAdvance && (!advancePercentValid || !paymentAccountsValid)) {
+      focusFirstSetupError()
+      return
+    }
     const normalizedPhone = normalizePkPhone(shopPhone)
     if (!normalizedPhone) return
 
@@ -200,13 +228,7 @@ export function NewOrder() {
         color: shopColour,
         logo: null,
         whatsapp,
-        payment: {
-          jazzcash: optionalPaymentValue(payment.jazzcash),
-          easypaisa: optionalPaymentValue(payment.easypaisa),
-          bank_name: optionalPaymentValue(payment.bank_name),
-          bank_account: optionalPaymentValue(payment.bank_account),
-          account_title: optionalPaymentValue(payment.account_title),
-        },
+        payment: { methods: payAdvance ? accountsFromDrafts(paymentDrafts) : [] },
         language: shopLanguage,
         expiry_hours: 48,
         pay_cod: payCod,
@@ -219,7 +241,7 @@ export function NewOrder() {
       setShop(result.shop)
       setExpiryHours(defaultExpiry(result.shop.default_expiry_hours))
       setCustomerLanguage(result.shop.language)
-      setMessageLanguage(result.shop.language === 'en' ? 'roman' : 'ur')
+      setMessageLanguage(defaultMessageLanguage(result.shop.language))
       setScreen('builder')
     } catch (error) {
       setSetupError(apiErrorCode(error))
@@ -261,7 +283,8 @@ export function NewOrder() {
         customerPhone: normalizedPhone,
       })
       setSellerLinkSaved(isSellerLinkSaved(secret))
-      setMessageLanguage(shop.language === 'en' ? 'roman' : 'ur')
+      setMessageLanguage(defaultMessageLanguage(customerLanguage))
+      setMessageDraft(null)
       setCopyFailed(false)
     } catch (error) {
       setCreateError(apiErrorCode(error))
@@ -291,236 +314,182 @@ export function NewOrder() {
   }
 
   if (screen === 'setup') {
-    const paymentFieldInvalid = setupAttempted && paymentAccountMissing
-    const paymentFields = (
-      <div className="shop-setup__payment-fields">
-        <Field
-          id="payment-jazzcash"
-          label={t('newOrder.jazzCash')}
-          dir="ltr"
-          inputProps={{
-            'aria-errormessage': paymentFieldInvalid ? 'payment-details-error' : undefined,
-            'aria-invalid': paymentFieldInvalid,
-            autoComplete: 'tel',
-            inputMode: 'tel',
-            onChange: (event) => setPayment({ ...payment, jazzcash: event.target.value }),
-            value: payment.jazzcash ?? '',
-          }}
-        />
-        <Field
-          id="payment-easypaisa"
-          label={t('newOrder.easypaisa')}
-          dir="ltr"
-          inputProps={{
-            'aria-errormessage': paymentFieldInvalid ? 'payment-details-error' : undefined,
-            'aria-invalid': paymentFieldInvalid,
-            autoComplete: 'tel',
-            inputMode: 'tel',
-            onChange: (event) => setPayment({ ...payment, easypaisa: event.target.value }),
-            value: payment.easypaisa ?? '',
-          }}
-        />
-        <Field
-          id="payment-bank"
-          label={t('newOrder.bankName')}
-          inputProps={{ autoComplete: 'organization', onChange: (event) => setPayment({ ...payment, bank_name: event.target.value }), value: payment.bank_name ?? '' }}
-        />
-        <Field
-          id="payment-account"
-          label={t('newOrder.bankAccount')}
-          dir="ltr"
-          inputProps={{
-            'aria-errormessage': paymentFieldInvalid ? 'payment-details-error' : undefined,
-            'aria-invalid': paymentFieldInvalid,
-            autoComplete: 'off',
-            onChange: (event) => setPayment({ ...payment, bank_account: event.target.value }),
-            value: payment.bank_account ?? '',
-          }}
-        />
-        <Field
-          id="payment-title"
-          label={t('newOrder.accountTitle')}
-          inputProps={{ autoComplete: 'name', onChange: (event) => setPayment({ ...payment, account_title: event.target.value }), value: payment.account_title ?? '' }}
-        />
-      </div>
-    )
-
     return (
-      <AppShell className="new-order">
+      <AppShell className="new-order new-order--setup">
         <section className="shop-setup">
           <p className="eyebrow">{t('newOrder.title')}</p>
           <h1>{t('newOrder.setupTitle')}</h1>
           <p className="shop-setup__intro">{t('newOrder.setupIntro')}</p>
           <Paper className="shop-setup__paper">
             <form className="shop-setup__form" onSubmit={(event) => void handleShopSetup(event)} noValidate>
-              <Field
-                id="shop-name"
-                label={t('newOrder.shopName')}
-                hint={t('newOrder.shopNameHint')}
-                error={setupAttempted && !shopName.trim() ? t('newOrder.shopNameRequired') : undefined}
-                inputProps={{
-                  autoComplete: 'organization',
-                  maxLength: 60,
-                  onChange: (event) => setShopName(event.target.value),
-                  required: true,
-                  value: shopName,
-                }}
-              />
-              <Field
-                id="shop-whatsapp"
-                label={t('newOrder.whatsappNumber')}
-                hint={t('newOrder.whatsappHint')}
-                error={setupAttempted && !isValidPkPhone(shopPhone) ? t('newOrder.invalidPhone') : undefined}
-                dir="ltr"
-                inputProps={{
-                  autoComplete: 'tel',
-                  inputMode: 'tel',
-                  onChange: (event) => setShopPhone(event.target.value),
-                  placeholder: t('newOrder.phonePlaceholder'),
-                  required: true,
-                  value: shopPhone,
-                }}
-              />
+              <div className="shop-setup__columns">
+                <div className="shop-setup__column">
+                  <h2 className="shop-setup__column-title">{t('newOrder.shopSectionTitle')}</h2>
+                  <Field
+                    id="shop-name"
+                    label={t('newOrder.shopName')}
+                    hint={t('newOrder.shopNameHint')}
+                    error={setupAttempted && !shopName.trim() ? t('newOrder.shopNameRequired') : undefined}
+                    inputProps={{
+                      autoComplete: 'organization',
+                      maxLength: 60,
+                      onChange: (event) => setShopName(event.target.value),
+                      required: true,
+                      value: shopName,
+                    }}
+                  />
+                  <Field
+                    id="shop-whatsapp"
+                    label={t('newOrder.whatsappNumber')}
+                    hint={t('newOrder.whatsappHint')}
+                    error={setupAttempted && !isValidPkPhone(shopPhone) ? t('newOrder.invalidPhone') : undefined}
+                    dir="ltr"
+                    inputProps={{
+                      autoComplete: 'tel',
+                      inputMode: 'tel',
+                      onChange: (event) => setShopPhone(event.target.value),
+                      placeholder: t('newOrder.phonePlaceholder'),
+                      required: true,
+                      value: shopPhone,
+                    }}
+                  />
 
-              <fieldset className="shop-setup__colour-field">
-                <legend>{t('newOrder.brandColour')}</legend>
-                <div className="shop-setup__swatches" role="group" aria-label={t('newOrder.brandColour')}>
-                  {SHOP_COLOURS.map((colour) => (
-                    <button
-                      aria-label={t(colour.label)}
-                      aria-pressed={shopColour === colour.value}
-                      className="shop-setup__swatch"
-                      key={colour.value}
-                      onClick={() => setShopColour(colour.value)}
-                      style={{ '--swatch-colour': colour.value } as CSSProperties}
-                      title={t(colour.label)}
-                      type="button"
-                    >
-                      <span aria-hidden="true" />
-                      <span>{t(colour.label)}</span>
-                    </button>
-                  ))}
+                  <fieldset className="shop-setup__colour-field">
+                    <legend>{t('newOrder.brandColour')}</legend>
+                    <div className="shop-setup__swatches" role="group" aria-label={t('newOrder.brandColour')}>
+                      {SHOP_COLOURS.map((colour) => (
+                        <button
+                          aria-label={t(colour.label)}
+                          aria-pressed={shopColour === colour.value}
+                          className="shop-setup__swatch"
+                          key={colour.value}
+                          onClick={() => setShopColour(colour.value)}
+                          style={{ '--swatch-colour': colour.value } as CSSProperties}
+                          title={t(colour.label)}
+                          type="button"
+                        >
+                          <span aria-hidden="true" />
+                          <span>{t(colour.label)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  <Field
+                    as="select"
+                    id="shop-language"
+                    label={t('newOrder.languageCustomers')}
+                    inputProps={{
+                      onChange: (event) => setShopLanguage(event.target.value as Lang),
+                      value: shopLanguage,
+                    }}
+                  >
+                    <option value="en">{t('newOrder.englishOption')}</option>
+                    <option value="ur">{t('newOrder.urduOption')}</option>
+                  </Field>
                 </div>
-              </fieldset>
 
-              <Field
-                as="select"
-                id="shop-language"
-                label={t('newOrder.languageCustomers')}
-                inputProps={{
-                  onChange: (event) => setShopLanguage(event.target.value as Lang),
-                  value: shopLanguage,
-                }}
-              >
-                <option value="en">{t('newOrder.englishOption')}</option>
-                <option value="ur">{t('newOrder.urduOption')}</option>
-              </Field>
+                <div className="shop-setup__column shop-setup__column--payment">
+                  <fieldset className="pay-setup">
+                    <legend className="pay-setup__title">{t('newOrder.paymentSectionTitle')}</legend>
+                    <div className="pay-setup__cards">
+                      {([
+                        ['cod', payCod, 'newOrder.payCodTitle', 'newOrder.payCodDescription'],
+                        ['advance', payAdvance, 'newOrder.payAdvanceTitle', 'newOrder.payAdvanceDescription'],
+                      ] as const).map(([method, isOn, titleKey, descriptionKey]) => (
+                        <button
+                          aria-describedby={payKeepOneHint ? 'pay-keep-one' : undefined}
+                          aria-pressed={isOn}
+                          className="pay-setup__card"
+                          key={method}
+                          onClick={() => togglePayMethod(method)}
+                          type="button"
+                        >
+                          <span className="pay-setup__card-copy">
+                            <span className="pay-setup__card-title">{t(titleKey)}</span>
+                            <span className="pay-setup__card-description">{t(descriptionKey)}</span>
+                          </span>
+                          <span className="switch" aria-hidden="true"><span /></span>
+                        </button>
+                      ))}
+                    </div>
+                    {payKeepOneHint && <p className="pay-setup__hint" id="pay-keep-one" role="status">{t('newOrder.payKeepOne')}</p>}
 
-              <fieldset className="pay-setup">
-                <legend className="pay-setup__title">{t('newOrder.paymentSectionTitle')}</legend>
-                <div className="pay-setup__cards">
-                  {([
-                    ['cod', payCod, 'newOrder.payCodTitle', 'newOrder.payCodDescription'],
-                    ['advance', payAdvance, 'newOrder.payAdvanceTitle', 'newOrder.payAdvanceDescription'],
-                  ] as const).map(([method, isOn, titleKey, descriptionKey]) => (
-                    <button
-                      aria-describedby={payKeepOneHint ? 'pay-keep-one' : undefined}
-                      aria-pressed={isOn}
-                      className="pay-setup__card"
-                      key={method}
-                      onClick={() => togglePayMethod(method)}
-                      type="button"
-                    >
-                      <span className="pay-setup__card-check" aria-hidden="true">
-                        {isOn && <Check size={18} strokeWidth={1.75} />}
-                      </span>
-                      <span className="pay-setup__card-copy">
-                        <span className="pay-setup__card-title">{t(titleKey)}</span>
-                        <span className="pay-setup__card-description">{t(descriptionKey)}</span>
-                      </span>
-                      <span className="pay-setup__card-state" aria-hidden="true">{isOn ? t('newOrder.payOn') : t('newOrder.payOff')}</span>
-                    </button>
-                  ))}
-                </div>
-                {payKeepOneHint && <p className="pay-setup__hint" id="pay-keep-one" role="status">{t('newOrder.payKeepOne')}</p>}
-
-                {payAdvance && (
-                  <div className="pay-setup__advance">
-                    <fieldset className="pay-setup__segments-field">
-                      <legend>{t('newOrder.advanceAmountLabel')}</legend>
-                      <div className="pay-setup__segments">
-                        {[...ADVANCE_PRESETS, 'custom' as const].map((preset) => (
-                          <label className="pay-setup__segment" key={preset}>
-                            <input
-                              checked={advancePreset === preset}
-                              name="advance-percent"
-                              onChange={() => setAdvancePreset(preset)}
-                              type="radio"
-                              value={preset}
+                    {payAdvance && (
+                      <div className="pay-setup__advance">
+                        <fieldset className="pay-setup__segments-field">
+                          <legend>{t('newOrder.advanceAmountLabel')}</legend>
+                          <div className="pay-setup__segments">
+                            {[...ADVANCE_PRESETS, 'custom' as const].map((preset) => (
+                              <label className="pay-setup__segment" key={preset}>
+                                <input
+                                  checked={advancePreset === preset}
+                                  name="advance-percent"
+                                  onChange={() => setAdvancePreset(preset)}
+                                  type="radio"
+                                  value={preset}
+                                />
+                                <span>
+                                  {preset === 'custom'
+                                    ? t('newOrder.customPercent')
+                                    : <Ltr>{t('newOrder.advancePercentOption', { percent: preset })}</Ltr>}
+                                  {preset === MAX_ADVANCE_PERCENT && <small>{t('newOrder.fullAdvance')}</small>}
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                        {advancePreset === 'custom' && (
+                          <Field
+                            id="advance-custom-percent"
+                            label={t('newOrder.customPercentLabel')}
+                            hint={t('newOrder.customPercentHint')}
+                            error={(setupAttempted || customPercent.trim()) && !advancePercentValid ? t('newOrder.customPercentError') : undefined}
+                            dir="ltr"
+                            inputProps={{
+                              inputMode: 'numeric',
+                              max: MAX_ADVANCE_PERCENT,
+                              min: MIN_ADVANCE_PERCENT,
+                              onChange: (event) => setCustomPercent(event.target.value),
+                              step: 1,
+                              type: 'number',
+                              value: customPercent,
+                            }}
+                          />
+                        )}
+                        {advancePercentValid && (
+                          <p className="pay-setup__example" aria-live="polite">
+                            <Template
+                              text={t(advancePercent >= MAX_ADVANCE_PERCENT ? 'newOrder.advanceExampleFull' : 'newOrder.advanceExample')}
+                              values={{
+                                order: <Money amount={ADVANCE_EXAMPLE_TOTAL} />,
+                                now: <Money amount={advanceAmount(ADVANCE_EXAMPLE_TOTAL, advancePercent)} />,
+                                later: <Money amount={balanceAmount(ADVANCE_EXAMPLE_TOTAL, advancePercent)} />,
+                              }}
                             />
-                            <span>
-                              {preset === 'custom'
-                                ? t('newOrder.customPercent')
-                                : <Ltr>{t('newOrder.advancePercentOption', { percent: preset })}</Ltr>}
-                              {preset === MAX_ADVANCE_PERCENT && <small>{t('newOrder.fullAdvance')}</small>}
-                            </span>
-                          </label>
-                        ))}
+                          </p>
+                        )}
                       </div>
-                    </fieldset>
-                    {advancePreset === 'custom' && (
-                      <Field
-                        id="advance-custom-percent"
-                        label={t('newOrder.customPercentLabel')}
-                        hint={t('newOrder.customPercentHint')}
-                        error={(setupAttempted || customPercent.trim()) && !advancePercentValid ? t('newOrder.customPercentError') : undefined}
-                        dir="ltr"
-                        inputProps={{
-                          inputMode: 'numeric',
-                          max: MAX_ADVANCE_PERCENT,
-                          min: MIN_ADVANCE_PERCENT,
-                          onChange: (event) => setCustomPercent(event.target.value),
-                          step: 1,
-                          type: 'number',
-                          value: customPercent,
-                        }}
-                      />
                     )}
-                    {advancePercentValid && (
-                      <p className="pay-setup__example" aria-live="polite">
-                        <Template
-                          text={t(advancePercent >= MAX_ADVANCE_PERCENT ? 'newOrder.advanceExampleFull' : 'newOrder.advanceExample')}
-                          values={{
-                            order: <Money amount={ADVANCE_EXAMPLE_TOTAL} />,
-                            now: <Money amount={advanceAmount(ADVANCE_EXAMPLE_TOTAL, advancePercent)} />,
-                            later: <Money amount={balanceAmount(ADVANCE_EXAMPLE_TOTAL, advancePercent)} />,
-                          }}
-                        />
-                      </p>
-                    )}
-                  </div>
-                )}
-              </fieldset>
+                  </fieldset>
 
-              {payAdvance ? (
-                <section className="shop-setup__payment shop-setup__payment--required" aria-labelledby="shop-payment-title">
-                  <h2 className="shop-setup__payment-title" id="shop-payment-title">{t('newOrder.paymentDetails')}</h2>
-                  {setupAttempted && paymentAccountMissing && (
-                    <p className="field__error" id="payment-details-error" role="alert">{t('newOrder.paymentDetailsRequired')}</p>
+                  {payAdvance && (
+                    <PaymentMethodsEditor
+                      drafts={paymentDrafts}
+                      idPrefix="setup-accounts"
+                      onChange={setPaymentDrafts}
+                      showErrors={setupAttempted}
+                    />
                   )}
-                  {paymentFields}
-                </section>
-              ) : (
-                <details className="shop-setup__payment">
-                  <summary>{t('newOrder.paymentDetails')}</summary>
-                  {paymentFields}
-                </details>
-              )}
+                </div>
+              </div>
 
-              {setupError && <p className="new-order__error" role="alert">{t(`errors.${setupError}`)}</p>}
-              <Button className="shop-setup__submit" loading={setupLoading} type="submit">
-                {t('newOrder.startWithoutAccount')}
-              </Button>
+              <div className="shop-setup__footer">
+                {setupError && <p className="new-order__error" role="alert">{t(`errors.${setupError}`)}</p>}
+                <Button className="shop-setup__submit" loading={setupLoading} type="submit">
+                  {t('newOrder.startWithoutAccount')}
+                </Button>
+              </div>
             </form>
           </Paper>
         </section>
@@ -538,7 +507,7 @@ export function NewOrder() {
     : messageLanguage === 'ur'
       ? 'newOrder.messageTemplateUrdu'
       : 'newOrder.messageTemplateRoman'
-  const customerMessage = createdOrder
+  const messageTemplate = createdOrder
     ? t(messageKey, {
       shop: shop.name,
       code: createdOrder.code,
@@ -546,7 +515,8 @@ export function NewOrder() {
       link: orderLink,
     }).replaceAll('{customer?}', '')
     : ''
-  const customerWaLink = createdOrder ? buildWaLink(createdOrder.customerPhone, customerMessage) : null
+  const customerMessage = messageDraft ?? messageTemplate
+  const customerWaLink = createdOrder && customerMessage.trim() ? buildWaLink(createdOrder.customerPhone, customerMessage) : null
   const createDisabled = !parsedOrder.items.length || parsedOrder.flagged.length > 0
 
   const builderContent = createdOrder ? (
@@ -570,25 +540,17 @@ export function NewOrder() {
 
         <div className="order-success__message">
           <h2>{t('newOrder.messageForCustomer')}</h2>
-          <Field
-            as="select"
-            id="customer-message-language"
-            label={t('newOrder.messageLanguage')}
-            inputProps={{
-              onChange: (event) => setMessageLanguage(event.target.value as MessageLanguage),
-              value: messageLanguage,
+          <MessageEditor
+            draft={messageDraft}
+            id="customer-message"
+            label={t('newOrder.messageText')}
+            language={messageLanguage}
+            onDraftChange={setMessageDraft}
+            onLanguageChange={(next) => {
+              setMessageLanguage(next)
+              setMessageDraft(null)
             }}
-          >
-            <option value="en">{t('newOrder.messageEnglish')}</option>
-            <option value="ur">{t('newOrder.messageUrdu')}</option>
-            <option value="roman">{t('newOrder.messageRoman')}</option>
-          </Field>
-          <textarea
-            aria-label={t('newOrder.messageForCustomer')}
-            className="field__control order-success__message-preview"
-            dir={messageLanguage === 'ur' ? 'rtl' : 'ltr'}
-            readOnly
-            value={customerMessage}
+            template={messageTemplate}
           />
           <div className="order-success__actions">
             {customerWaLink && (
@@ -616,6 +578,7 @@ export function NewOrder() {
       <div className="order-success__footer">
         <Button variant="secondary" onClick={() => {
           setCreatedOrder(null)
+          setMessageDraft(null)
           setOrderLine('')
           setCustomerPhone('')
           setCustomerPhoneInvalid(false)
@@ -639,12 +602,45 @@ export function NewOrder() {
 
       <div className="order-builder__grid">
         <div className="order-builder__form-column">
+          {recentItems.length > 0 && (
+            <div className="recent-items">
+              <p className="recent-items__title" id="recent-items-title">{t('newOrder.recentItems')}</p>
+              <ul className="recent-items__list" aria-labelledby="recent-items-title">
+                {recentItems.map((item) => (
+                  <li key={item.key}>
+                    <button
+                      className="recent-items__chip"
+                      onClick={() => {
+                        setOrderLine((current) => appendSegment(current, item.segment))
+                        setCreateError(null)
+                        window.requestAnimationFrame(() => {
+                          const field = orderLineRef.current
+                          if (!field) return
+                          field.focus()
+                          field.setSelectionRange(field.value.length, field.value.length)
+                        })
+                      }}
+                      type="button"
+                    >
+                      <span className="visually-hidden">{t('newOrder.addRecentItem')} </span>
+                      <span dir="auto">{item.name}</span>
+                      {item.option && <span aria-hidden="true">·</span>}
+                      {item.option && <span dir="auto">{item.option}</span>}
+                      <span aria-hidden="true">·</span>
+                      <Money amount={item.unitPrice} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <Field
             as="textarea"
             id="order-line"
             label={t('newOrder.typeOrder')}
             dir="auto"
             inputProps={{
+              ref: orderLineRef,
               autoFocus: true,
               onChange: (event) => {
                 setOrderLine(event.target.value)

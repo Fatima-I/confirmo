@@ -1,6 +1,7 @@
 import type {
   InputHTMLAttributes,
   ReactNode,
+  Ref,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react'
@@ -17,19 +18,19 @@ interface FieldBase {
 
 type InputFieldProps = FieldBase & {
   as?: 'input'
-  inputProps?: InputHTMLAttributes<HTMLInputElement>
+  inputProps?: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }
   children?: never
 }
 
 type TextareaFieldProps = FieldBase & {
   as: 'textarea'
-  inputProps?: TextareaHTMLAttributes<HTMLTextAreaElement>
+  inputProps?: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }
   children?: never
 }
 
 type SelectFieldProps = FieldBase & {
   as: 'select'
-  inputProps?: SelectHTMLAttributes<HTMLSelectElement>
+  inputProps?: SelectHTMLAttributes<HTMLSelectElement> & { ref?: Ref<HTMLSelectElement> }
   children: ReactNode
 }
 

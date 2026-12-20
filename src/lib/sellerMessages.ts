@@ -1,4 +1,5 @@
 import type { Interpolation, Lang, TranslationKey } from '../i18n/types.ts'
+import { customerLinkFor } from './sellerSession.ts'
 
 export type MessageLanguage = 'en' | 'ur' | 'roman'
 export type CustomerMessageKind = 'confirmed' | 'dispatched' | 'delivered' | 'cancelled' | 'reminder'
@@ -55,4 +56,31 @@ export function buildCustomerMessage(t: Translate, input: CustomerMessageInput):
     courier: input.courier?.trim() ?? '',
     tracking: input.tracking?.trim() ?? '',
   }))
+}
+
+/** Everything needed to tell one customer about one order. */
+export interface TellCustomerTarget {
+  kind: CustomerMessageKind
+  orderId: string
+  code: string
+  customerName: string | null
+  customerPhone: string | null
+  total: number
+  lang: Lang
+  courier?: string | null
+  tracking?: string | null
+}
+
+export function buildTargetMessage(t: Translate, target: TellCustomerTarget, shopName: string, language: MessageLanguage): string {
+  return buildCustomerMessage(t, {
+    kind: target.kind,
+    language,
+    customer: target.customerName,
+    shop: shopName,
+    code: target.code,
+    total: formatMessageAmount(target.total, t('common.rupees')),
+    link: customerLinkFor(target.orderId),
+    courier: target.courier,
+    tracking: target.tracking,
+  })
 }
