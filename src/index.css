@@ -1344,3 +1344,724 @@ textarea.field__control {
     width: 100%;
   }
 }
+
+.customer-order {
+  min-height: 100svh;
+  background: #F4EDDC;
+}
+
+.customer-order__header {
+  padding-block-start: max(0.45rem, env(safe-area-inset-top));
+  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+}
+
+.customer-order__header-inner {
+  display: flex;
+  min-height: 3.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  max-width: 1180px;
+  margin-inline: auto;
+  border-block-end: 2px solid #CFC4A6;
+}
+
+.customer-order__shop {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.customer-order__logo {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  border: 1px solid #CFC4A6;
+  border-radius: 2px;
+  background: #EAE0C8;
+  object-fit: contain;
+}
+
+.customer-order__shop-name {
+  overflow: hidden;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(1.05rem, 4vw, 1.4rem);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customer-order__header .language-toggle {
+  flex: 0 0 auto;
+  gap: 0.15rem;
+}
+
+.customer-order__header .language-toggle button {
+  min-height: 48px;
+  padding-inline: 0.25rem;
+  font-size: 0.78rem;
+}
+
+.customer-order__main {
+  width: min(100% - 2rem, 1180px);
+  margin-inline: auto;
+  padding-block: 1.4rem max(2rem, env(safe-area-inset-bottom));
+}
+
+.customer-order__intro {
+  margin-block-end: 1.4rem;
+}
+
+.customer-order__intro h1 {
+  margin-block-end: 0.35rem;
+  color: #0E3B2A;
+  font-size: clamp(1.8rem, 7vw, 2.7rem);
+}
+
+.customer-order__intro > p {
+  max-width: 46rem;
+  color: #6B6454;
+  font-size: 1rem;
+}
+
+.customer-order__intro .customer-order__updated {
+  margin-block-start: 0.45rem;
+  font-size: 0.82rem;
+}
+
+.customer-order__layout,
+.customer-order__primary,
+.customer-order__secondary {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 1.25rem;
+}
+
+.customer-order__receipt {
+  overflow: hidden;
+  padding: clamp(1rem, 4vw, 1.45rem) clamp(1rem, 4vw, 1.35rem) 1.65rem;
+  box-shadow: 4px 4px 0 #CFC4A6;
+}
+
+.customer-order__receipt-head {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block-end: 1rem;
+  border-block-end: 1px dashed #CFC4A6;
+}
+
+.customer-order__receipt-label {
+  margin-block-end: 0.9rem;
+  color: #6B6454;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.73rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.customer-order__receipt-shop {
+  margin-block-end: 0.55rem;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.customer-order__code-label {
+  margin-block-end: 0.15rem;
+  color: #6B6454;
+  font-size: 0.8rem;
+}
+
+.customer-order__code {
+  color: #0E3B2A;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: clamp(1.3rem, 6vw, 1.85rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.customer-order__receipt-head .stamp {
+  flex: 0 0 auto;
+  width: min(36%, 9rem);
+  margin-block-start: 0.35rem;
+}
+
+.customer-order__items {
+  display: grid;
+  gap: 1rem;
+  padding-block: 1.15rem;
+}
+
+.customer-order__item {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.customer-order__item-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.customer-order__item-copy small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem;
+  color: #6B6454;
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.customer-order__item-copy small .money {
+  color: inherit;
+  font-size: 0.8rem;
+}
+
+.customer-order__line-total {
+  flex: 0 0 auto;
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+
+.customer-order__totals {
+  display: grid;
+  gap: 0.55rem;
+  padding-block-start: 0.9rem;
+  border-block-start: 1px dashed #CFC4A6;
+}
+
+.customer-order__totals > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.customer-order__totals > div:not(.customer-order__grand-total) > span:first-child {
+  color: #6B6454;
+}
+
+.customer-order__grand-total {
+  margin-block-start: 0.35rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid #CFC4A6;
+  color: #0E3B2A;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.customer-order__grand-total .money {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.customer-order__form {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  padding: clamp(1rem, 4vw, 1.35rem);
+  border: 1px solid #CFC4A6;
+  background: #EAE0C8;
+}
+
+.customer-order__form h2,
+.customer-order__address-summary h2,
+.customer-order__tracking h2,
+.customer-order__timeline h2 {
+  margin-block-end: 0;
+  color: #0E3B2A;
+  font-size: 1.35rem;
+}
+
+.customer-order__form .field__control {
+  min-height: 48px;
+  background: #F4EDDC;
+}
+
+.customer-order__form textarea.field__control {
+  min-height: 7rem;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.customer-order__form .field__control[dir="ltr"] {
+  font-family: "IBM Plex Sans", sans-serif;
+}
+
+.customer-order__form .field__control::placeholder {
+  color: #6B6454;
+  opacity: 0.8;
+}
+
+.customer-order__location,
+.customer-order__payment,
+.customer-order__advance {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.customer-order__location .button {
+  width: 100%;
+}
+
+.customer-order__location-added {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-inline: 0.7rem;
+  border-inline-start: 3px solid #17624A;
+  background: #DCE9DF;
+  color: #0E3B2A;
+  font-weight: 600;
+}
+
+.customer-order__location-added .button {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.customer-order__inline-note {
+  color: #6B6454;
+  font-size: 0.9rem;
+}
+
+.customer-order__payment {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.customer-order__payment legend {
+  margin-block-end: 0.65rem;
+  color: #0E3B2A;
+  font-weight: 600;
+}
+
+.customer-order__payment-options {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.customer-order__payment-choice {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem;
+  border: 1px solid #CFC4A6;
+  background: #F4EDDC;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.customer-order__payment-choice:has(input:checked) {
+  border-color: #17624A;
+  box-shadow: 2px 2px 0 #17624A;
+}
+
+.customer-order__payment-choice input,
+.customer-order__consent input {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: 0 0 auto;
+  accent-color: #17624A;
+}
+
+.customer-order__advance {
+  padding: 0.85rem;
+  border-inline-start: 3px solid #E8A317;
+  background: #F4EDDC;
+}
+
+.customer-order__advance > p {
+  color: #6B6454;
+  font-size: 0.92rem;
+}
+
+.customer-order__payment-details {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.customer-order__payment-details > div {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+  padding-block-end: 0.55rem;
+  border-block-end: 1px dashed #CFC4A6;
+}
+
+.customer-order__payment-details dt {
+  color: #6B6454;
+  font-size: 0.85rem;
+}
+
+.customer-order__payment-details dd {
+  min-width: 0;
+  grid-column: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-order__payment-details .button {
+  min-height: 48px;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.customer-order__screenshot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.customer-order__screenshot img {
+  width: 5rem;
+  height: 5rem;
+  border: 1px solid #CFC4A6;
+  background: #EAE0C8;
+  object-fit: cover;
+}
+
+.customer-order__consent {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.customer-order__consent > label {
+  display: flex;
+  min-height: 48px;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding-block: 0.5rem;
+  cursor: pointer;
+  line-height: 1.55;
+}
+
+.customer-order__consent input {
+  margin-block-start: 0.15rem;
+}
+
+.customer-order__disabled-reason {
+  min-height: 1.35rem;
+  color: #6B6454;
+  font-size: 0.88rem;
+}
+
+.customer-order__confirm {
+  width: 100%;
+  min-height: 54px;
+}
+
+.customer-order__form-error {
+  padding: 0.7rem;
+  border-inline-start: 3px solid #B3261E;
+  background: #F4EDDC;
+  color: #8C1D18;
+}
+
+.customer-order__cancel,
+.customer-order__receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.customer-order__cancel .button,
+.customer-order__receipt-actions .button {
+  flex: 1 1 10rem;
+}
+
+.customer-order__cancel-panel {
+  display: grid;
+  width: 100%;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid #CFC4A6;
+  background: #EAE0C8;
+}
+
+.customer-order__cancel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.customer-order__cancel-actions .button {
+  flex: 1 1 10rem;
+}
+
+.customer-order__whatsapp {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1rem;
+  border: 1px solid #17624A;
+  background: #DCE9DF;
+}
+
+.customer-order__whatsapp-button {
+  width: 100%;
+  min-height: 54px;
+  background: #17624A;
+}
+
+.customer-order__whatsapp > p {
+  color: #496555;
+  font-size: 0.9rem;
+}
+
+.customer-order__address-summary,
+.customer-order__tracking,
+.customer-order__timeline {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #CFC4A6;
+  background: #EAE0C8;
+}
+
+.customer-order__address-summary address {
+  display: grid;
+  gap: 0.28rem;
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+
+.customer-order__phone {
+  font-family: "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-order__tracking-code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.3rem 0.55rem;
+}
+
+.customer-order__tracking-code > span {
+  color: #6B6454;
+  font-size: 0.83rem;
+}
+
+.customer-order__tracking-code .ltr {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+  font-family: "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-order__tracking-code .button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.customer-order__tracking > a {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  color: #0E3B2A;
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.customer-order__timeline ol {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.customer-order__event {
+  position: relative;
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  margin-inline-start: 0.4rem;
+  padding-block-end: 1.1rem;
+  padding-inline: 1.15rem 0;
+  border-inline-start: 1px solid #CFC4A6;
+}
+
+.customer-order__event::before {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-start: -0.3rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 1px solid #17624A;
+  border-radius: 50%;
+  background: #F4EDDC;
+  content: "";
+}
+
+.customer-order__event--latest::before {
+  background: #17624A;
+}
+
+.customer-order__event--latest {
+  animation: customer-event-arrive 260ms ease-out both;
+}
+
+.customer-order__event-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.6rem;
+}
+
+.customer-order__event-heading time,
+.customer-order__event-exact {
+  color: #6B6454;
+  font-size: 0.78rem;
+}
+
+.customer-order__event > p {
+  overflow-wrap: anywhere;
+}
+
+.customer-order__expired {
+  margin-block-end: 1.25rem;
+  padding: 1rem;
+  border-inline-start: 3px solid #E8A317;
+  background: #EAE0C8;
+}
+
+.customer-order__expired h2 {
+  margin-block-end: 0.25rem;
+  color: #0E3B2A;
+  font-size: 1.25rem;
+}
+
+.customer-order__expired p {
+  color: #6B6454;
+}
+
+.customer-order__refresh-error {
+  margin-block-end: 1rem;
+}
+
+.customer-order__skeleton {
+  display: grid;
+  min-height: 70svh;
+  align-content: start;
+  gap: 1rem;
+  padding-block-start: 2rem;
+}
+
+.customer-order__skeleton span {
+  display: block;
+  min-height: 2rem;
+  background: #EAE0C8;
+  animation: customer-skeleton 1.2s ease-in-out infinite alternate;
+}
+
+.customer-order__skeleton span:first-child {
+  width: 64%;
+  min-height: 4rem;
+}
+
+.customer-order__skeleton span:nth-child(2) {
+  min-height: 14rem;
+}
+
+.customer-order__skeleton span:last-child {
+  width: 82%;
+  min-height: 9rem;
+}
+
+@keyframes customer-event-arrive {
+  from { opacity: 0; transform: translateY(0.35rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes customer-skeleton {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+@media (min-width: 1024px) {
+  .customer-order__main {
+    padding-block-start: 2rem;
+  }
+
+  .customer-order__layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
+    align-items: start;
+    gap: clamp(1.5rem, 4vw, 3rem);
+  }
+
+  .customer-order__secondary {
+    position: sticky;
+    inset-block-start: 1rem;
+  }
+}
+
+@media print {
+  @page {
+    margin: 1cm;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .customer-order__receipt,
+  .customer-order__receipt * {
+    visibility: visible !important;
+    color: #000 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .customer-order__receipt {
+    position: absolute !important;
+    inset-block-start: 0 !important;
+    inset-inline-start: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    border: 1px solid #000 !important;
+    -webkit-mask: none !important;
+    mask: none !important;
+    print-color-adjust: exact;
+  }
+
+  .customer-order__receipt .stamp {
+    display: none !important;
+  }
+}
