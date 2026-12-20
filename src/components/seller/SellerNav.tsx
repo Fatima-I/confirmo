@@ -1,5 +1,6 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { Bell, BellOff, Check, ClipboardList, Link2, Plus, Settings } from 'lucide-react'
+import { Check, ClipboardList, Link2, Plus, Settings, Volume2, VolumeX } from 'lucide-react'
+import { NotificationBell } from './NotificationBell.tsx'
 import { LanguageToggle } from '../ui/LanguageToggle.tsx'
 import { ShopSwitcher } from './ShopSwitcher.tsx'
 import { BRAND_NAME } from '../../config/brand.ts'
@@ -53,17 +54,18 @@ export function SellerNav() {
   return (
     <>
       <aside className="seller-sidebar" aria-label={t('sellerNav.label')}>
-        {embedded ? (
-          <p className="seller-sidebar__shop">
-            <span aria-hidden="true" className="shop-mark" style={{ background: accent }} />
-            <span className="shop-switcher__name" dir="auto">{shop.name}</span>
-          </p>
-        ) : (
-          <>
-            <Link className="seller-sidebar__wordmark" to="/">{BRAND_NAME}</Link>
+        {!embedded && <Link className="seller-sidebar__wordmark" to="/">{BRAND_NAME}</Link>}
+        <div className="seller-sidebar__shop-row">
+          {embedded ? (
+            <p className="seller-sidebar__shop">
+              <span aria-hidden="true" className="shop-mark" style={{ background: accent }} />
+              <span className="shop-switcher__name" dir="auto">{shop.name}</span>
+            </p>
+          ) : (
             <ShopSwitcher secret={secret} shopColour={shop.color} shopName={shop.name} />
-          </>
-        )}
+          )}
+          <NotificationBell className="seller-sidebar__bell" />
+        </div>
 
         <p className="ledger-label seller-sidebar__section">{t('sellerNav.section')}</p>
         <nav aria-label={t('sellerNav.main')}>
@@ -97,8 +99,8 @@ export function SellerNav() {
           <p className="ledger-label">{t('sellerNav.thisDevice')}</p>
           <button aria-pressed={!muted} className="seller-sidebar__tool" onClick={toggleChime} type="button">
             {muted
-              ? <BellOff aria-hidden="true" size={18} strokeWidth={1.75} />
-              : <Bell aria-hidden="true" size={18} strokeWidth={1.75} />}
+              ? <VolumeX aria-hidden="true" size={18} strokeWidth={1.75} />
+              : <Volume2 aria-hidden="true" size={18} strokeWidth={1.75} />}
             <span>{chimeLabel}</span>
           </button>
           {!embedded && <LanguageToggle />}
@@ -135,9 +137,10 @@ export function SellerNav() {
           type="button"
         >
           {muted
-            ? <BellOff aria-hidden="true" size={18} strokeWidth={1.75} />
-            : <Bell aria-hidden="true" size={18} strokeWidth={1.75} />}
+            ? <VolumeX aria-hidden="true" size={18} strokeWidth={1.75} />
+            : <Volume2 aria-hidden="true" size={18} strokeWidth={1.75} />}
         </button>
+        <NotificationBell className="seller-topbar__bell" />
         {!embedded && <LanguageToggle />}
       </header>
 

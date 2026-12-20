@@ -341,6 +341,7 @@ const en = {
     expiresInMinutes: 'Expires in {count}m',
     expiresSoon: 'Expires soon',
     detail: {
+      repeatOrder: 'New order for this customer',
       title: 'Order',
       close: 'Close order details',
       loadFailed: 'This order could not be loaded.',
@@ -557,6 +558,18 @@ const en = {
     deleteNow: 'Delete for ever',
   },
   customerOrder: {
+    updates: {
+      button: 'Updates',
+      buttonUnread: 'Updates, {count} new',
+      title: 'Order updates',
+      empty: 'No updates yet.',
+      dispatchedTracking: 'Dispatched with {courier}, tracking {tracking}',
+      dispatchedWith: 'Dispatched with {courier}',
+      dispatchedNumber: 'Dispatched, tracking {tracking}',
+    },
+    savedDetailsFilled: 'Filled from your last order. Check it and change anything that is different.',
+    savedDetailsClear: 'Clear saved details',
+    savedDetailsCleared: 'Saved details cleared from this phone.',
     walletNumber: 'Mobile number',
     payToTitle: 'Pay the advance to',
     title: 'Review your order',
@@ -913,6 +926,28 @@ const en = {
   },
   offline: {
     bar: 'You are offline. Changes will not be saved.',
+  },
+  madeWith: {
+    line: 'Made with {app}. Sell on Instagram or WhatsApp? Make your own order link in 10 seconds.',
+  },
+  feed: {
+    markAllRead: 'Mark all as read',
+    unread: 'Unread:',
+    seller: {
+      bell: 'Notifications',
+      bellUnread: 'Notifications, {count} unread',
+      title: 'Notifications',
+      empty: 'Nothing yet. New confirmations and updates will show here.',
+      needsOk: 'Order {code} confirmed by {name}. Needs your OK.',
+      needsOkNoName: 'Order {code} confirmed by the customer. Needs your OK.',
+      confirmed: 'Order {code} confirmed by {name}',
+      confirmedNoName: 'Order {code} confirmed by the customer',
+      cancelled: 'Order {code} was cancelled',
+      expired: 'Order {code} expired',
+      refused: 'Customer refused order {code}',
+      unreachable: 'Customer not answering for order {code}',
+      delivered: 'Order {code} delivered',
+    },
   },
   notFound: {
     code: '404',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useT } from '../../i18n/hooks.ts'
 import { ToastContext, type ToastContextValue, type ToastTone } from './ToastContext.ts'
 
@@ -44,7 +44,7 @@ function ToastItem({ onDismiss, toast }: ToastItemProps) {
   return (
     <div
       aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
-      className={`toast toast--${toast.tone}${paused ? ' is-paused' : ''}`}
+      className={`toast toast--${toast.tone}`}
       onBlur={(event) => {
         if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFocused(false)
       }}
@@ -52,11 +52,9 @@ function ToastItem({ onDismiss, toast }: ToastItemProps) {
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       role={toast.tone === 'error' ? 'alert' : 'status'}
-      style={{ '--toast-duration': `${duration}ms` } as CSSProperties}
     >
       <span className="toast__text">{toast.text}</span>
       <button type="button" onClick={() => onDismiss(toast.id)} aria-label={t('common.dismiss')}>×</button>
-      <span aria-hidden="true" className="toast__bar" />
     </div>
   )
 }

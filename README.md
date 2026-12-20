@@ -58,3 +58,9 @@ You can try it at `/demo`: the seller board and the customer's phone side by sid
 - **Payments handled by the app.** Customers pay by cash on delivery or by bank or wallet transfer. The seller checks the transfer screenshot. The app never touches money.
 - **Courier APIs.** The seller types the courier name and tracking number. Courier booking and tracking integrations are left out.
 - **Accounts.** There are no sign-ups, emails or passwords. The seller link (plus an optional PIN) is the login, and customers and riders only need their link.
+
+## Next steps
+
+- An optional AI draft of an order from a pasted customer chat, which the seller checks before anything is created.
+- Background push notifications, so a seller hears about a confirmation even when the browser is closed.
+- Seller accounts, to keep the order history across devices instead of relying on the seller link alone.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { BellRing, Search, X } from 'lucide-react'
 import { OrderCard } from '../components/seller/OrderCard.tsx'
 import { OrderDetailPanel } from '../components/seller/OrderDetailPanel.tsx'
@@ -25,7 +25,7 @@ import {
   type BoardColumn,
   type ListFilter,
 } from '../lib/board.ts'
-import { getBoardView, setBoardView, type BoardView } from '../lib/boardView.ts'
+import { getBoardView, readOpenOrder, setBoardView, type BoardView } from '../lib/boardView.ts'
 import { dismissPrompt, enable, isSupported, permission, wasAsked } from '../lib/notify.ts'
 import { isEmbedded } from '../lib/embed.ts'
 import { relativeTime } from '../lib/format.ts'
@@ -85,6 +85,19 @@ export function SellerBoard() {
   const [activeColumn, setActiveColumn] = useState<BoardColumn | null>(null)
   const [closedExpanded, setClosedExpanded] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // The notification centre opens an order by navigating here with { openOrder } in the router state.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const requestedOrder = readOpenOrder(location.state)
+  const [handledRequest, setHandledRequest] = useState<string | null>(null)
+  if (requestedOrder && handledRequest !== location.key) {
+    setHandledRequest(location.key)
+    setSelectedId(requestedOrder)
+  }
+  // Forget the request once it is handled, so a reload or Back does not open the order again.
+  useEffect(() => {
+    if (requestedOrder) navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+  }, [location.pathname, location.search, navigate, requestedOrder])
   const [tell, setTell] = useState<{ target: TellCustomerTarget; statusChange: boolean } | null>(null)
   const [bannerHidden, setBannerHidden] = useState(isLinkBannerHidden)
   const showToast = useToast()

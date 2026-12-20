@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { MapPin, MessageCircle, Phone, X } from 'lucide-react'
 import { Button } from '../ui/Button.tsx'
 import { Divider } from '../ui/Divider.tsx'
@@ -32,7 +33,7 @@ import {
   formatMessageAmount,
   type TellCustomerTarget,
 } from '../../lib/sellerMessages.ts'
-import { customerLinkFor } from '../../lib/sellerSession.ts'
+import { customerLinkFor, sellerPagePath } from '../../lib/sellerSession.ts'
 import type { ApiErrorCode, OrderStatus, SellerOrderDetail } from '../../lib/types.ts'
 import { buildWaLink } from '../../lib/whatsapp.ts'
 
@@ -574,6 +575,14 @@ export function OrderDetailPanel({
                 <MapPin aria-hidden="true" size={18} strokeWidth={1.75} />
                 {t('sellerBoard.detail.openMaps')}
               </a>
+            )}
+            {phone && (
+              <Link
+                className="button button--secondary"
+                to={`${sellerPagePath(secret, 'new')}?${new URLSearchParams({ phone }).toString()}`}
+              >
+                {t('sellerBoard.detail.repeatOrder')}
+              </Link>
             )}
           </div>
           <div className="order-detail__copy-actions">

@@ -18,3 +18,18 @@ export function setBoardView(view: BoardView): void {
     // The choice still applies until the page reloads.
   }
 }
+
+/** Router state that asks the orders page to open one order's detail panel (from the notification centre). */
+export interface OpenOrderState {
+  openOrder: string
+}
+
+export function openOrderState(orderId: string): OpenOrderState {
+  return { openOrder: orderId }
+}
+
+export function readOpenOrder(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null || !('openOrder' in state)) return null
+  const value = (state as { openOrder: unknown }).openOrder
+  return typeof value === 'string' && value ? value : null
+}

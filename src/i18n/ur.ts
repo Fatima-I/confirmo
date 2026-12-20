@@ -349,6 +349,7 @@ const ur = {
     expiresInMinutes: '{count} منٹ باقی',
     expiresSoon: 'ختم ہونے والا ہے',
     detail: {
+      repeatOrder: 'اس گاہک کا نیا آرڈر',
       title: 'آرڈر',
       close: 'آرڈر کی تفصیل بند کریں',
       loadFailed: 'یہ آرڈر نہیں کھل سکا۔',
@@ -565,6 +566,18 @@ const ur = {
     deleteNow: 'ہمیشہ کے لیے ڈیلیٹ کریں',
   },
   customerOrder: {
+    updates: {
+      button: 'اپڈیٹس',
+      buttonUnread: 'اپڈیٹس، {count} نئی',
+      title: 'آرڈر کی اپڈیٹس',
+      empty: 'ابھی کوئی اپڈیٹ نہیں۔',
+      dispatchedTracking: '{courier} سے بھیج دیا گیا، ٹریکنگ {tracking}',
+      dispatchedWith: '{courier} سے بھیج دیا گیا',
+      dispatchedNumber: 'بھیج دیا گیا، ٹریکنگ {tracking}',
+    },
+    savedDetailsFilled: 'آپ کے پچھلے آرڈر سے بھرا گیا ہے۔ چیک کریں اور جو مختلف ہو وہ بدل دیں۔',
+    savedDetailsClear: 'محفوظ تفصیل مٹائیں',
+    savedDetailsCleared: 'محفوظ تفصیل اس فون سے مٹا دی گئی۔',
     walletNumber: 'موبائل نمبر',
     payToTitle: 'ایڈوانس یہاں بھیجیں',
     title: 'آرڈر دیکھیں',
@@ -921,6 +934,28 @@ const ur = {
   },
   offline: {
     bar: 'آپ آف لائن ہیں۔ تبدیلیاں محفوظ نہیں ہوں گی۔',
+  },
+  madeWith: {
+    line: '{app} سے بنایا گیا۔ انسٹاگرام یا واٹس ایپ پر بیچتے ہیں؟ 10 سیکنڈ میں اپنا آرڈر لنک بنائیں۔',
+  },
+  feed: {
+    markAllRead: 'سب کو پڑھا ہوا کریں',
+    unread: 'نیا:',
+    seller: {
+      bell: 'نوٹیفکیشنز',
+      bellUnread: 'نوٹیفکیشنز، {count} نئے',
+      title: 'نوٹیفکیشنز',
+      empty: 'ابھی کچھ نہیں۔ نئی کنفرمیشنز اور اپڈیٹس یہاں نظر آئیں گی۔',
+      needsOk: 'آرڈر {code} کو {name} نے کنفرم کیا۔ آپ کی منظوری چاہیے۔',
+      needsOkNoName: 'آرڈر {code} کو گاہک نے کنفرم کیا۔ آپ کی منظوری چاہیے۔',
+      confirmed: 'آرڈر {code} کو {name} نے کنفرم کیا',
+      confirmedNoName: 'آرڈر {code} کو گاہک نے کنفرم کیا',
+      cancelled: 'آرڈر {code} کینسل ہو گیا',
+      expired: 'آرڈر {code} ایکسپائر ہو گیا',
+      refused: 'گاہک نے آرڈر {code} لینے سے انکار کیا',
+      unreachable: 'آرڈر {code} کا گاہک جواب نہیں دے رہا',
+      delivered: 'آرڈر {code} ڈیلیور ہو گیا',
+    },
   },
   notFound: {
     code: '404',

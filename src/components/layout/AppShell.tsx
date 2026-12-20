@@ -15,11 +15,13 @@ interface AppShellProps {
 export function AppShell({ children, className = '', footer }: AppShellProps) {
   const t = useT()
 
-  // Inside the /demo frames the demo page owns the header, wordmark, footer and language toggle.
+  // Inside the /demo frames the demo page owns the header, wordmark and language toggle. A page's own
+  // footer (the customer page's "Made with" line) still shows; the default brand footer does not.
   if (isEmbedded()) {
     return (
       <div className="app-shell app-shell--embedded">
         <main className={`page-container ${className}`.trim()}>{children}</main>
+        {footer && <footer className="site-footer site-footer--custom">{footer}</footer>}
       </div>
     )
   }

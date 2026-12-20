@@ -545,7 +545,6 @@ textarea.field__control {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  overflow: hidden;
   padding-inline: 1rem 0.25rem;
   border: 1px solid #1F1D18;
   border-radius: 3px;
@@ -580,29 +579,6 @@ textarea.field__control {
   font-size: 1.25rem;
 }
 
-.toast__bar {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  height: 2px;
-  background: #E8A317;
-  transform-origin: left center;
-  animation: toast-countdown var(--toast-duration, 4000ms) linear forwards;
-}
-
-[dir="rtl"] .toast__bar {
-  transform-origin: right center;
-}
-
-.toast.is-paused .toast__bar {
-  animation-play-state: paused;
-}
-
-@keyframes toast-countdown {
-  from { transform: scaleX(1); }
-  to { transform: scaleX(0); }
-}
-
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -611,10 +587,6 @@ textarea.field__control {
 @media (prefers-reduced-motion: reduce) {
   .toast {
     animation: none;
-  }
-
-  .toast__bar {
-    display: none;
   }
 }
 
@@ -3712,6 +3684,8 @@ textarea.message-editor__textarea {
   --sidebar-width: 240px;
   --bottom-bar-height: 4.75rem;
   --topbar-height: 3.6rem;
+  /* The notification sheet sits above the phone tab bar. */
+  --feed-sheet-offset: calc(var(--bottom-bar-height) + env(safe-area-inset-bottom));
   min-height: 100svh;
   overflow-x: clip;
 }
@@ -6422,4 +6396,381 @@ body:has(.seller-bottom-bar) .toast-stack {
 
 [dir="rtl"] .not-found__arrow {
   transform: scaleX(-1);
+}
+
+/* ───────────── Customer page: "Made with" footer ───────────── */
+.made-with {
+  width: min(100% - 2rem, 1180px);
+  margin-inline: auto;
+  padding-block: 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  border-block-start: 1px dashed #CFC4A6;
+  color: #6B6454;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.made-with__text {
+  margin: 0;
+}
+
+.made-with__link {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  padding-inline: 0.25rem;
+  color: #6B6454;
+  text-decoration: underline;
+  text-decoration-color: #CFC4A6;
+  text-underline-offset: 3px;
+}
+
+.made-with__link:hover {
+  color: #0E3B2A;
+  text-decoration-color: currentColor;
+}
+
+[dir="rtl"] .made-with {
+  font-family: "Noto Naskh Arabic", serif;
+  font-size: 0.9rem;
+  line-height: 1.9;
+}
+
+/* Inside an AppShell (loading and error states) the shell's footer already sets the width. */
+.site-footer--custom .made-with {
+  width: 100%;
+}
+
+/* Only on paper: the receipt's own copy of the line. */
+.made-with-print {
+  display: none;
+}
+
+/* ───────────── Customer page: details from the last order ───────────── */
+.customer-order__memory {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #CFC4A6;
+  border-inline-start: 4px solid #17624A;
+  border-radius: 2px;
+  background: #F4EDDC;
+}
+
+.customer-order__memory p {
+  margin: 0;
+}
+
+.customer-order__memory-clear {
+  justify-self: start;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0E3B2A;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@media print {
+  .made-with {
+    display: none !important;
+  }
+
+  .customer-order__receipt .made-with-print {
+    display: block !important;
+    margin: 1rem 0 0;
+    padding-block-start: 0.5rem;
+    border-block-start: 1px dashed #000 !important;
+    color: #000 !important;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 8pt;
+    text-align: center;
+  }
+}
+
+/* ───────────── Notification centre and customer updates (FeedPopover) ───────────── */
+.feed-popover {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.feed-trigger {
+  position: relative;
+}
+
+/* On the trigger's corner and out of the flow, so the count appearing never moves anything. */
+.feed-count {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 2px;
+  min-width: 1.2rem;
+  padding: 0 0.2rem;
+  border: 1px solid #1F1D18;
+  border-radius: 2px;
+  background: #E8A317;
+  color: #1F1D18;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+
+.feed-dot {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #1F1D18;
+  background: #E8A317;
+  pointer-events: none;
+}
+
+.customer-updates {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  padding-inline: 0.85rem 1.25rem;
+  border: 1px solid #1F1D18;
+  border-radius: 2px;
+  background: #F4EDDC;
+  box-shadow: 2px 2px 0 #1F1D18;
+  color: #0E3B2A;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.customer-updates:active {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+
+.customer-updates[aria-expanded="true"] {
+  background: #EAE0C8;
+}
+
+.customer-order__header-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* Phone: a bottom sheet (above the seller tab bar when there is one). */
+.feed-panel {
+  position: fixed;
+  z-index: 45;
+  inset-inline: 0;
+  inset-block-end: var(--feed-sheet-offset, 0px);
+  display: flex;
+  max-height: 70vh;
+  flex-direction: column;
+  padding-block-end: env(safe-area-inset-bottom);
+  border-block-start: 2px solid #1F1D18;
+  background: #F4EDDC;
+  box-shadow: 0 -4px 0 #1F1D18;
+  color: #1F1D18;
+  text-align: start;
+  animation: feed-in 140ms ease-out both;
+}
+
+.seller-app .feed-panel {
+  padding-block-end: 0;
+}
+
+.feed-panel:focus {
+  outline: none;
+}
+
+.feed-panel:focus-visible {
+  outline: 2px solid #E8A317;
+  outline-offset: 2px;
+}
+
+.feed-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-inline: 1rem 0.5rem;
+  border-block-end: 1px dashed #CFC4A6;
+}
+
+.feed-panel__title {
+  margin: 0;
+  color: #0E3B2A;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+[dir="rtl"] .feed-panel__title {
+  font-family: "Noto Nastaliq Urdu", serif;
+  letter-spacing: 0;
+  line-height: 1.9;
+}
+
+.feed-panel__mark {
+  min-height: 48px;
+  padding-inline: 0.5rem;
+  border: 0;
+  background: none;
+  color: #0E3B2A;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.feed-panel__mark:disabled {
+  color: #6B6454;
+  text-decoration: none;
+  cursor: default;
+}
+
+.feed-panel__list {
+  min-height: 0;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+
+.feed-row {
+  display: grid;
+  width: 100%;
+  min-height: 48px;
+  grid-template-columns: 0.55rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.7rem;
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-block-end: 1px dashed #CFC4A6;
+  background: transparent;
+  color: #1F1D18;
+  font: inherit;
+  line-height: 1.45;
+  text-align: start;
+}
+
+button.feed-row {
+  cursor: pointer;
+}
+
+button.feed-row:hover {
+  background: #EAE0C8;
+}
+
+button.feed-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.feed-row.is-unread .feed-row__text {
+  font-weight: 600;
+}
+
+.feed-row__marker {
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-block-start: 0.45em;
+}
+
+.feed-row__marker.is-unread {
+  border: 1px solid #1F1D18;
+  background: #E8A317;
+}
+
+.feed-row__code {
+  font-family: "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-row__time {
+  color: #6B6454;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[dir="rtl"] .feed-row {
+  line-height: 1.8;
+}
+
+[dir="rtl"] .feed-row__time {
+  font-family: "Noto Naskh Arabic", serif;
+  font-size: 0.82rem;
+}
+
+.feed-panel__empty {
+  margin: 1rem;
+  padding: 1.25rem 1rem;
+  border: 1px dashed #CFC4A6;
+  color: #6B6454;
+  text-align: center;
+}
+
+/* Sidebar: the shop switcher and the bell share one row. */
+.seller-sidebar__shop-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.seller-sidebar__shop-row > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.seller-sidebar__shop-row > .feed-popover {
+  flex: 0 0 auto;
+}
+
+/* Wide screens: a dropdown card under the trigger, placed by FeedPopover. */
+@media (min-width: 1024px) {
+  .feed-panel {
+    inset-block: var(--feed-top, 4rem) auto;
+    inset-inline: var(--feed-start, auto) auto;
+    width: var(--feed-width, 360px);
+    max-height: 70vh;
+    padding-block-end: 0;
+    border: 1px solid #1F1D18;
+    border-radius: 3px;
+    box-shadow: 4px 4px 0 #1F1D18;
+  }
+}
+
+@keyframes feed-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-panel {
+    animation: none;
+  }
+
+  .customer-updates:active {
+    transform: none;
+  }
+}
+
+@media print {
+  .feed-popover {
+    display: none !important;
+  }
 }

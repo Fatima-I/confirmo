@@ -34,6 +34,11 @@ import { buildWaLink } from '../lib/whatsapp.ts'
 import { useToast } from '../components/ui/useToast.ts'
 import { usePageTitle } from '../hooks/usePageTitle.ts'
 import { BRAND_NAME } from '../config/brand.ts'
+import { MadeWithFooter, MadeWithPrintLine } from '../components/customer/MadeWith.tsx'
+import { FeedPopover, type FeedItem } from '../components/ui/FeedPopover.tsx'
+import { useSeenMarker } from '../hooks/useSeenMarker.ts'
+import { customerSeenKey } from '../lib/seenMarker.ts'
+import { clearCustomerMemory, loadCustomerMemory, saveCustomerMemory, type CustomerMemoryField } from '../lib/customerMemory.ts'
 
 const CITY_OPTIONS = [
   ['karachi', 'Karachi'],
@@ -229,6 +234,7 @@ function OrderReceipt({
           <PaymentAccountCards accounts={receiptAccounts} onCopy={onCopyAccount} />
         </section>
       )}
+      <MadeWithPrintLine />
     </Paper>
   )
 }
@@ -236,7 +242,7 @@ function OrderReceipt({
 function CustomerLoading() {
   const t = useT()
   return (
-    <AppShell className="customer-order-page">
+    <AppShell className="customer-order-page" footer={<MadeWithFooter />}>
       <section className="customer-order__skeleton" role="status" aria-label={t('customerOrder.loading')}>
         <span />
         <span />
@@ -274,6 +280,9 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
   const [screenshotError, setScreenshotError] = useState<'images' | 'large' | 'failed' | null>(null)
   const [processingScreenshot, setProcessingScreenshot] = useState(false)
   const [consented, setConsented] = useState(false)
+  const [updatesSeen, markUpdatesRead] = useSeenMarker(customerSeenKey(orderId))
+  /** Fields filled from the customer's last order on this device. */
+  const [prefilled, setPrefilled] = useState<CustomerMemoryField[]>([])
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({})
   const [attempted, setAttempted] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -305,7 +314,42 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
       if (result.lat !== null && result.lng !== null) setLocation({ lat: result.lat, lng: result.lng })
       const methods = acceptedMethods(result.shop)
       setPaymentMethod(result.payment_method && methods.includes(result.payment_method) ? result.payment_method : methods[0])
-      setConsented(result.consented)
+      // The consent is the customer's own choice for each order: never ticked in advance.
+      setConsented(result.status === 'waiting' ? false : result.consented)
+
+      // A new order link: fill empty fields from the customer's last order on this device.
+      // The seller's own phone number on the order still wins. Never inside the /demo frame.
+      const memory = result.status === 'waiting' && !isEmbedded() ? loadCustomerMemory() : null
+      if (memory) {
+        const filled: CustomerMemoryField[] = []
+        if (!result.customer_name && memory.name) {
+          setName(memory.name)
+          filled.push('name')
+        }
+        if (!result.customer_phone && memory.phone) {
+          setPhone(formatPkPhone(memory.phone))
+          filled.push('phone')
+        }
+        if (!result.city && memory.city) {
+          const savedCity = cityFormValue(memory.city)
+          setCity(savedCity.city)
+          setOtherCity(savedCity.otherCity)
+          filled.push('city')
+        }
+        if (!result.area && memory.area) {
+          setArea(memory.area)
+          filled.push('area')
+        }
+        if (!result.address && memory.address) {
+          setAddress(memory.address)
+          filled.push('address')
+        }
+        if (!result.landmark && memory.landmark) {
+          setLandmark(memory.landmark)
+          filled.push('landmark')
+        }
+        setPrefilled(filled)
+      }
     }
     return result
   }, [orderId, setLang])
@@ -353,15 +397,15 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
     && !screenshotMissing && consented
 
   if (error instanceof ApiError && error.code === 'order_not_found') {
-    return <AppShell className="customer-order-page"><ErrorState message={t('errors.order_not_found')} /></AppShell>
+    return <AppShell className="customer-order-page" footer={<MadeWithFooter />}><ErrorState message={t('errors.order_not_found')} /></AppShell>
   }
   if (!order && loading) return <CustomerLoading />
   if (!order && error) {
     const message = error instanceof ApiError ? t(`errors.${error.code}`) : t('errors.unknown')
-    return <AppShell className="customer-order-page"><ErrorState message={message} onRetry={() => void reload()} /></AppShell>
+    return <AppShell className="customer-order-page" footer={<MadeWithFooter />}><ErrorState message={message} onRetry={() => void reload()} /></AppShell>
   }
   if (!order) {
-    return <AppShell className="customer-order-page"><ErrorState message={t('errors.order_not_found')} /></AppShell>
+    return <AppShell className="customer-order-page" footer={<MadeWithFooter />}><ErrorState message={t('errors.order_not_found')} /></AppShell>
   }
 
   const isWaiting = activeStatus === 'waiting'
@@ -408,6 +452,22 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
                   ? 'customerOrder.confirmReasonConsent'
                   : null
 
+  const clearSavedDetails = () => {
+    clearCustomerMemory()
+    for (const field of prefilled) {
+      if (field === 'name') setName('')
+      else if (field === 'phone') setPhone('')
+      else if (field === 'city') {
+        setCity('')
+        setOtherCity('')
+      } else if (field === 'area') setArea('')
+      else if (field === 'address') setAddress('')
+      else setLandmark('')
+    }
+    setPrefilled([])
+    showToast(t('customerOrder.savedDetailsCleared'), 'info')
+  }
+
   const confirmOrder = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setAttempted(true)
@@ -432,6 +492,17 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
         consented,
         lang,
       })
+      if (!isEmbedded()) {
+        saveCustomerMemory({
+          name: name.trim(),
+          phone: normalizedPhone,
+          city: cityValue,
+          area: area.trim(),
+          address: address.trim(),
+          landmark: landmark.trim(),
+        })
+      }
+      setPrefilled([])
       setJustConfirmed(true)
       setForceExpired(false)
       setOrderOverride(updated)
@@ -619,14 +690,37 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
     </span>
   )
 
-  const timeline = [...order.events].sort((first, second) =>
-    new Date(second.created_at).getTime() - new Date(first.created_at).getTime(),
-  )
+  // Newest first; events stored in the same instant keep their real order (the later one first).
+  const timeline = order.events
+    .map((event, index) => ({ event, index, time: new Date(event.created_at).getTime() }))
+    .sort((first, second) => second.time - first.time || second.index - first.index)
+    .map(({ event }) => event)
   const eventLabel = (event: OrderEvent) => {
     if (event.status !== 'confirmed') return t(`status.customer.${event.status}` as TranslationKey)
     if (event.actor !== 'seller') return t('customerOrder.eventPlaced')
     return t(isAdvanceOrder ? 'customerOrder.eventAcceptedAdvance' : 'customerOrder.eventAccepted', { shop: order.shop.name })
   }
+  // The header's Updates panel: the same wording as the timeline, plus the courier for a dispatch.
+  const updateLine = (event: OrderEvent) => {
+    if (event.status !== 'dispatched' || (!event.courier && !event.tracking_number)) return eventLabel(event)
+    const eventCourier = findCourier(event.courier)
+    const courierName = eventCourier ? t(eventCourier.label) : event.courier
+    if (courierName && event.tracking_number) {
+      return t('customerOrder.updates.dispatchedTracking', { courier: courierName, tracking: event.tracking_number })
+    }
+    return courierName
+      ? t('customerOrder.updates.dispatchedWith', { courier: courierName })
+      : t('customerOrder.updates.dispatchedNumber', { tracking: event.tracking_number ?? '' })
+  }
+  const updateItems: FeedItem[] = timeline.map((event, index) => ({
+    id: String(event.id ?? `${event.status}-${event.created_at}-${index}`),
+    at: event.created_at,
+    content: updateLine(event),
+    // Never news to the customer: what they did themselves, and the link being created (they opened it).
+    unread: event.actor !== 'customer' && event.status !== 'waiting'
+      && new Date(event.created_at).getTime() > (updatesSeen ?? 0),
+  }))
+  const unreadUpdates = updateItems.filter((item) => item.unread).length
   const courier = findCourier(timeline.find((event) => event.tracking_number)?.courier ?? null)
   const trackingEvent = timeline.find((event) => event.tracking_number)
   const cityLabel = (value: string) => {
@@ -655,7 +749,23 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
             {order.shop.logo && <img className="customer-order__logo" src={order.shop.logo} alt="" />}
             <span className="customer-order__shop-name" style={{ color: shopTextColour(order.shop.color) }}>{order.shop.name}</span>
           </div>
-          {!isEmbedded() && <LanguageToggle />}
+          <div className="customer-order__header-tools">
+            {activeStatus !== 'waiting' && (
+              <FeedPopover
+                badge={unreadUpdates > 0 ? <span aria-hidden="true" className="feed-dot" /> : null}
+                buttonClassName="customer-updates"
+                buttonContent={<span>{t('customerOrder.updates.button')}</span>}
+                buttonLabel={unreadUpdates > 0
+                  ? t('customerOrder.updates.buttonUnread', { count: unreadUpdates })
+                  : t('customerOrder.updates.button')}
+                emptyText={t('customerOrder.updates.empty')}
+                items={updateItems}
+                onMarkAllRead={markUpdatesRead}
+                title={t('customerOrder.updates.title')}
+              />
+            )}
+            {!isEmbedded() && <LanguageToggle />}
+          </div>
         </div>
       </header>
 
@@ -687,6 +797,14 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
             {isWaiting && (
               <form className="customer-order__form" noValidate onSubmit={(event) => void confirmOrder(event)}>
                 <h2>{t('customerOrder.addressTitle')}</h2>
+                {prefilled.length > 0 && (
+                  <div className="customer-order__memory" role="status">
+                    <p>{t('customerOrder.savedDetailsFilled')}</p>
+                    <button className="customer-order__memory-clear" onClick={clearSavedDetails} type="button">
+                      {t('customerOrder.savedDetailsClear')}
+                    </button>
+                  </div>
+                )}
                 <Field
                   id="customer-name"
                   label={t('customerOrder.fullName')}
@@ -1039,6 +1157,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
           </aside>
         </div>
       </main>
+      <MadeWithFooter />
     </div>
   )
 }
@@ -1048,7 +1167,7 @@ export function CustomerOrder() {
   const t = useT()
   usePageTitle(orderId ? null : t('pageTitles.customerLoading', { app: BRAND_NAME }), { noindex: true })
   if (!orderId) {
-    return <AppShell className="customer-order-page"><ErrorState message={t('errors.order_not_found')} /></AppShell>
+    return <AppShell className="customer-order-page" footer={<MadeWithFooter />}><ErrorState message={t('errors.order_not_found')} /></AppShell>
   }
   return <CustomerOrderContent key={orderId} orderId={orderId} />
 }

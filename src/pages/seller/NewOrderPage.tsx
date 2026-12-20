@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { MessageEditor } from '../../components/seller/MessageEditor.tsx'
 import { SellerLinkCard } from '../../components/seller/SellerLinkCard.tsx'
 import { Button } from '../../components/ui/Button.tsx'
@@ -17,7 +17,7 @@ import { ApiError, sellerCreateOrder } from '../../lib/api.ts'
 import { copyText } from '../../lib/clipboard.ts'
 import { isEmbedded, postOpenOrder } from '../../lib/embed.ts'
 import { EXAMPLE_ORDER_LINE, parseOrderLine, type OrderFlagReason, type ParsedOrder } from '../../lib/parseOrder.ts'
-import { isValidPkPhone, normalizePkPhone } from '../../lib/phone.ts'
+import { formatPkPhone, isValidPkPhone, normalizePkPhone } from '../../lib/phone.ts'
 import { appendSegment, buildRecentItems } from '../../lib/recentItems.ts'
 import { defaultMessageLanguage, formatMessageAmount, type MessageLanguage } from '../../lib/sellerMessages.ts'
 import { sellerPagePath } from '../../lib/sellerSession.ts'
@@ -64,7 +64,13 @@ export function NewOrderPage() {
   usePageTitle(t('pageTitles.builder', { shop: shop.name }), { count: unseen })
   const storageFailed = isNewOrderState(location.state) && location.state.storageFailed === true
   const [orderLine, setOrderLine] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
+  // "New order for this customer" on the order panel arrives with ?phone=03XXXXXXXXX.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [customerPhone, setCustomerPhone] = useState(() => {
+    const fromLink = searchParams.get('phone') ?? ''
+    return isValidPkPhone(fromLink) ? formatPkPhone(fromLink) : ''
+  })
+  const [optionsOpen, setOptionsOpen] = useState(true)
   const [customerPhoneInvalid, setCustomerPhoneInvalid] = useState(false)
   const [expiryHours, setExpiryHours] = useState<number>(() => nearestExpiry(shop.default_expiry_hours))
   const [customerLanguage, setCustomerLanguage] = useState<Lang>(shop.language)
@@ -75,6 +81,14 @@ export function NewOrderPage() {
   const [messageDraft, setMessageDraft] = useState<string | null>(null)
   const [copyFailed, setCopyFailed] = useState(false)
   const orderLineRef = useRef<HTMLTextAreaElement>(null)
+
+  // The number is now in the field; drop it from the address bar so a reload or a shared URL does not repeat it.
+  useEffect(() => {
+    if (!searchParams.has('phone')) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('phone')
+    setSearchParams(next, { replace: true, state: location.state })
+  }, [location.state, searchParams, setSearchParams])
 
   const parsedOrder: ParsedOrder = useMemo(() => parseOrderLine(orderLine), [orderLine])
   const recentItems = useMemo(() => buildRecentItems(orders ?? []), [orders])
@@ -290,7 +304,11 @@ export function NewOrderPage() {
             {t('newOrder.tryExample')}
           </Button>
 
-          <details className="order-builder__options" open>
+          <details
+            className="order-builder__options"
+            onToggle={(event) => setOptionsOpen(event.currentTarget.open)}
+            open={optionsOpen}
+          >
             <summary>{t('newOrder.moreOptions')}</summary>
             <div className="order-builder__option-fields">
               <Field
