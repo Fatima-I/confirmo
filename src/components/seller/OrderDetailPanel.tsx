@@ -357,6 +357,7 @@ export function OrderDetailPanel({
     fullAddress && t('sellerBoard.detail.courierCopyAddress', { value: fullAddress }),
     order.city && t('sellerBoard.detail.courierCopyCity', { value: order.city }),
     order.landmark && t('sellerBoard.detail.courierCopyLandmark', { value: order.landmark }),
+    order.customer_note && t('sellerBoard.detail.courierCopyNote', { value: order.customer_note }),
     t('sellerBoard.detail.courierCopyCollect', { value: formatMessageAmount(amountToCollect, t('common.rupees')) }),
     t('sellerBoard.detail.courierCopyOrder', { value: order.code }),
   ].filter((line): line is string => Boolean(line)).join('\n')
@@ -556,6 +557,12 @@ export function OrderDetailPanel({
               {order.landmark && <span dir="auto">{t('sellerBoard.detail.landmark')}: {order.landmark}</span>}
             </address>
           ) : <p className="order-detail__muted">{t('sellerBoard.detail.noCustomerYet')}</p>}
+          {order.customer_note && (
+            <div className="delivery-note">
+              <p className="delivery-note__label">{t('sellerBoard.detail.customerNote')}</p>
+              <p className="delivery-note__text" dir="auto">{order.customer_note}</p>
+            </div>
+          )}
 
           <div className="order-detail__contact-actions">
             {phone && (

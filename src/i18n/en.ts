@@ -341,6 +341,8 @@ const en = {
     expiresInMinutes: 'Expires in {count}m',
     expiresSoon: 'Expires soon',
     detail: {
+      customerNote: 'Note from the customer',
+      courierCopyNote: 'Note: {value}',
       repeatOrder: 'New order for this customer',
       title: 'Order',
       close: 'Close order details',
@@ -558,6 +560,10 @@ const en = {
     deleteNow: 'Delete for ever',
   },
   customerOrder: {
+    deliveryNote: 'Note for delivery (optional)',
+    deliveryNotePlaceholder: 'For example: call before arriving, after 5 pm',
+    deliveryNoteCount: '{count} / {max}',
+    deliveryNoteLabel: 'Note for delivery:',
     updates: {
       button: 'Updates',
       buttonUnread: 'Updates, {count} new',
@@ -741,6 +747,7 @@ const en = {
     },
   },
   rider: {
+    customerNote: 'Note from the customer',
     title: 'Delivery',
     loading: 'Loading the delivery…',
     invalidStamp: 'EXPIRED',
@@ -795,6 +802,7 @@ const en = {
     finalBody: 'Nothing more to do here.',
   },
   slip: {
+    note: 'Note',
     title: 'Parcel slip',
     back: 'Back to orders',
     print: 'Print',

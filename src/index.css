@@ -6774,3 +6774,89 @@ button.feed-row:focus-visible {
     display: none !important;
   }
 }
+
+/* ───────────── Customer's delivery note ───────────── */
+.delivery-note {
+  display: grid;
+  gap: 0.15rem;
+  margin-block-start: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #CFC4A6;
+  border-inline-start: 5px solid #E8A317;
+  border-radius: 2px;
+  background: #EAE0C8;
+}
+
+.delivery-note__label {
+  margin: 0;
+  color: #6B6454;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+[dir="rtl"] .delivery-note__label {
+  font-family: "Noto Naskh Arabic", serif;
+  font-size: 0.9rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.delivery-note__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* Rider page: read at the door, so larger. */
+.delivery-note--large {
+  margin-block-start: 0;
+  border-color: #1F1D18;
+}
+
+.delivery-note--large .delivery-note__text {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.customer-order__note {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.75rem 0 0;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 4px solid #E8A317;
+}
+
+.customer-order__note span {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* Only on paper: the address summary is not printed, so the receipt carries the note. */
+.customer-order__receipt-note {
+  display: none;
+}
+
+/* Two lines at most on the A6 slip. */
+.slip__note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 9pt;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .customer-order__receipt .customer-order__receipt-note {
+    display: block !important;
+    margin: 0.75rem 0 0;
+    color: #000 !important;
+    font-size: 9pt;
+    overflow-wrap: anywhere;
+  }
+}

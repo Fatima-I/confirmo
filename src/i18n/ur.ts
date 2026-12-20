@@ -349,6 +349,8 @@ const ur = {
     expiresInMinutes: '{count} منٹ باقی',
     expiresSoon: 'ختم ہونے والا ہے',
     detail: {
+      customerNote: 'گاہک کا نوٹ',
+      courierCopyNote: 'نوٹ: {value}',
       repeatOrder: 'اس گاہک کا نیا آرڈر',
       title: 'آرڈر',
       close: 'آرڈر کی تفصیل بند کریں',
@@ -566,6 +568,10 @@ const ur = {
     deleteNow: 'ہمیشہ کے لیے ڈیلیٹ کریں',
   },
   customerOrder: {
+    deliveryNote: 'ڈیلیوری کے لیے نوٹ (اختیاری)',
+    deliveryNotePlaceholder: 'مثلاً: آنے سے پہلے کال کریں، شام 5 بجے کے بعد',
+    deliveryNoteCount: '{count} / {max}',
+    deliveryNoteLabel: 'ڈیلیوری کے لیے نوٹ:',
     updates: {
       button: 'اپڈیٹس',
       buttonUnread: 'اپڈیٹس، {count} نئی',
@@ -749,6 +755,7 @@ const ur = {
     },
   },
   rider: {
+    customerNote: 'گاہک کا نوٹ',
     title: 'ڈیلیوری',
     loading: 'ڈیلیوری لوڈ ہو رہی ہے…',
     invalidStamp: 'ایکسپائر',
@@ -803,6 +810,7 @@ const ur = {
     finalBody: 'یہاں مزید کچھ نہیں کرنا۔',
   },
   slip: {
+    note: 'نوٹ',
     title: 'پارسل سلپ',
     back: 'آرڈرز پر واپس',
     print: 'پرنٹ',

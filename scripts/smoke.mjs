@@ -100,6 +100,26 @@ async function runSmoke() {
     return result
   })
 
+  const confirmArgs = {
+    order_id: createdOrder.order_id,
+    name: 'Smoke Test Customer',
+    phone: '03001234567',
+    city: 'Lahore',
+    area: 'Gulberg',
+    address: '1 Smoke Test Street',
+    landmark: null,
+    lat: null,
+    lng: null,
+    payment_method: 'cod',
+    screenshot: null,
+    consented: true,
+    lang: 'en',
+  }
+
+  await step('a 301-character delivery note fails with validation_failed', async () => {
+    await expectRpcError('customer_confirm_order', { ...confirmArgs, note: 'x'.repeat(301) }, 'validation_failed')
+  })
+
   await step('customer confirms order', async () => {
     const result = await rpc('customer_confirm_order', {
       order_id: createdOrder.order_id,
@@ -115,10 +135,20 @@ async function runSmoke() {
       screenshot: null,
       consented: true,
       lang: 'en',
+      note: '  Call before arriving, after 5 pm  ',
     })
     assert.equal(result.status, 'confirmed')
     assert.equal(result.accepted, false)
     assert.equal(result.accepted_at, null)
+  })
+
+  await step('delivery note comes back trimmed for the customer and the seller', async () => {
+    const [publicResult, sellerResult] = await Promise.all([
+      rpc('get_order_public', { order_id: createdOrder.order_id }),
+      rpc('seller_get_order', { secret: sellerSecret, order_id: createdOrder.order_id }),
+    ])
+    assert.equal(publicResult.customer_note, 'Call before arriving, after 5 pm')
+    assert.equal(sellerResult.customer_note, 'Call before arriving, after 5 pm')
   })
 
   await step('confirmed order waits for the seller: accepted false, customer event, listed as not accepted', async () => {
@@ -205,6 +235,7 @@ async function runSmoke() {
     assert.equal(riderOrder.status, 'dispatched')
     assert.equal(riderOrder.cod_amount, sellerOrder.total - sellerOrder.advance_due)
     assert.ok(riderOrder.address, 'rider sees the delivery address')
+    assert.equal(riderOrder.customer_note, 'Call before arriving, after 5 pm', 'rider sees the delivery note')
   })
 
   await step('creating the rider link again reuses the same token', async () => {

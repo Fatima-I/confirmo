@@ -305,6 +305,12 @@ export function Rider() {
                 )}
                 {!addressText && <span className="rider-address__missing">{t('rider.noAddress')}</span>}
               </address>
+              {order.customer_note && (
+                <div className="delivery-note delivery-note--large">
+                  <p className="delivery-note__label">{t('rider.customerNote')}</p>
+                  <p className="delivery-note__text" dir="auto">{order.customer_note}</p>
+                </div>
+              )}
               {addressText && (
                 <div className="rider-contact">
                   <Button variant="secondary" onClick={() => void copyAddress()}>

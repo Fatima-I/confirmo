@@ -68,6 +68,9 @@ const CITY_OPTIONS = [
   ['gilgit', 'Gilgit'],
 ] as const
 
+/** Longest delivery note the server accepts. */
+const DELIVERY_NOTE_MAX = 300
+
 type FieldName = 'name' | 'phone' | 'city' | 'area' | 'address' | 'consent'
 type GeoError = 'denied' | 'unsupported' | 'failed' | null
 const RASTER_IMAGE_TYPES = new Set([
@@ -234,6 +237,11 @@ function OrderReceipt({
           <PaymentAccountCards accounts={receiptAccounts} onCopy={onCopyAccount} />
         </section>
       )}
+      {order.customer_note && (
+        <p className="customer-order__receipt-note">
+          {t('customerOrder.deliveryNoteLabel')} <span dir="auto">{order.customer_note}</span>
+        </p>
+      )}
       <MadeWithPrintLine />
     </Paper>
   )
@@ -271,6 +279,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
   const [area, setArea] = useState('')
   const [address, setAddress] = useState('')
   const [landmark, setLandmark] = useState('')
+  const [deliveryNote, setDeliveryNote] = useState('')
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null)
   const [geoError, setGeoError] = useState<GeoError>(null)
   const [gettingLocation, setGettingLocation] = useState(false)
@@ -311,6 +320,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
       setArea(result.area ?? '')
       setAddress(result.address ?? '')
       setLandmark(result.landmark ?? '')
+      setDeliveryNote(result.customer_note ?? '')
       if (result.lat !== null && result.lng !== null) setLocation({ lat: result.lat, lng: result.lng })
       const methods = acceptedMethods(result.shop)
       setPaymentMethod(result.payment_method && methods.includes(result.payment_method) ? result.payment_method : methods[0])
@@ -491,6 +501,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
         screenshot: selectedMethod === 'advance' ? screenshot : null,
         consented,
         lang,
+        note: deliveryNote.trim() || null,
       })
       if (!isEmbedded()) {
         saveCustomerMemory({
@@ -906,6 +917,20 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
                     value: landmark,
                   }}
                 />
+                <Field
+                  as="textarea"
+                  id="customer-note"
+                  label={t('customerOrder.deliveryNote')}
+                  hint={t('customerOrder.deliveryNoteCount', { count: deliveryNote.length, max: DELIVERY_NOTE_MAX })}
+                  dir="auto"
+                  inputProps={{
+                    maxLength: DELIVERY_NOTE_MAX,
+                    onChange: (event) => setDeliveryNote(event.currentTarget.value),
+                    placeholder: t('customerOrder.deliveryNotePlaceholder'),
+                    rows: 2,
+                    value: deliveryNote,
+                  }}
+                />
 
                 <div className="customer-order__location">
                   {location ? (
@@ -1093,7 +1118,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
           </div>
 
           <aside className="customer-order__secondary">
-            {activeStatus !== 'waiting' && orderAddress.length > 0 && (
+            {activeStatus !== 'waiting' && (orderAddress.length > 0 || order.customer_note) && (
               <section className="customer-order__address-summary">
                 <h2>{t('customerOrder.addressSummary')}</h2>
                 <address>
@@ -1107,6 +1132,12 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
                     </span>
                   ))}
                 </address>
+                {order.customer_note && (
+                  <p className="customer-order__note">
+                    <strong>{t('customerOrder.deliveryNoteLabel')}</strong>
+                    <span dir="auto">{order.customer_note}</span>
+                  </p>
+                )}
               </section>
             )}
 

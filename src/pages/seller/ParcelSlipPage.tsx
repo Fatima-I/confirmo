@@ -127,6 +127,9 @@ export function ParcelSlipPage() {
             <p className="slip__area" dir="auto">{[order.area, order.city].filter(Boolean).join(', ')}</p>
           )}
           {order.landmark && <p className="slip__landmark" dir="auto">{t('slip.landmark')}: {order.landmark}</p>}
+          {order.customer_note && (
+            <p className="slip__note" dir="auto">{t('slip.note')}: {order.customer_note}</p>
+          )}
         </section>
 
         <div className="slip__middle">

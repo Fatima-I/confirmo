@@ -142,6 +142,8 @@ export interface SellerOrderDetail extends OrderRecord {
   has_screenshot: boolean
   events: OrderEvent[]
   private_note: string | null
+  /** The customer's own delivery note, written when confirming; null when none. */
+  customer_note: string | null
   rider_token: string | null
   /** When the seller accepted the confirmed order; null until then. */
   seller_accepted_at: string | null
@@ -178,6 +180,8 @@ export interface PublicOrder {
   landmark: string | null
   lat: number | null
   lng: number | null
+  /** The customer's delivery note, e.g. "call before arriving"; null when none. */
+  customer_note: string | null
   payment_method: PaymentMethod | null
   advance_due: number
   consented: boolean
@@ -203,6 +207,8 @@ export interface RiderOrder {
   payment_method: PaymentMethod | null
   cod_amount: number
   shop_name: string
+  /** The customer's delivery note; null when none. */
+  customer_note: string | null
 }
 
 export interface CreateShopArgs {
@@ -284,6 +290,8 @@ export interface CustomerConfirmOrderArgs {
   screenshot: string | null
   consented: boolean
   lang: Lang
+  /** Optional delivery note, at most 300 characters; null or empty means none. */
+  note?: string | null
 }
 
 export interface CustomerCancelOrderArgs {

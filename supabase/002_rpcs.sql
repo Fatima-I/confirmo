@@ -197,6 +197,7 @@ begin
     'lng', v_order.lng,
     'payment_method', v_order.payment_method,
     'advance_due', v_order.advance_due,
+    'customer_note', v_order.customer_note,
     'accepted', v_order.seller_accepted_at is not null,
     'accepted_at', v_order.seller_accepted_at,
     'consented', v_order.consented,
@@ -1311,6 +1312,8 @@ begin
 end;
 $$;
 
+drop function if exists public.customer_confirm_order(uuid, text, text, text, text, text, text, numeric, numeric, text, text, boolean, text);
+
 create or replace function public.customer_confirm_order(
   order_id uuid,
   name text,
@@ -1324,7 +1327,8 @@ create or replace function public.customer_confirm_order(
   payment_method text,
   screenshot text,
   consented boolean,
-  lang text
+  lang text,
+  note text default null
 )
 returns jsonb
 language plpgsql
@@ -1345,6 +1349,7 @@ begin
     or customer_confirm_order.area is null or char_length(btrim(customer_confirm_order.area)) not between 1 and 120
     or customer_confirm_order.address is null or char_length(btrim(customer_confirm_order.address)) not between 1 and 500
     or (customer_confirm_order.landmark is not null and char_length(customer_confirm_order.landmark) > 200)
+    or (customer_confirm_order.note is not null and char_length(customer_confirm_order.note) > 300)
     or customer_confirm_order.payment_method is null
     or customer_confirm_order.payment_method not in ('cod', 'advance')
     or customer_confirm_order.consented is distinct from true
@@ -1408,6 +1413,7 @@ begin
         lng = customer_confirm_order.lng,
         payment_method = customer_confirm_order.payment_method,
         advance_due = v_advance_due,
+        customer_note = nullif(btrim(coalesce(customer_confirm_order.note, '')), ''),
         payment_screenshot = customer_confirm_order.screenshot,
         consented = true,
         lang = customer_confirm_order.lang
@@ -1525,6 +1531,7 @@ begin
     'lng', v_order.lng,
     'payment_method', v_order.payment_method,
     'cod_amount', case when v_order.payment_method in ('cod', 'advance') then v_order.total - v_order.advance_due else 0 end,
+    'customer_note', v_order.customer_note,
     'shop_name', v_shop_name
   );
 end;
@@ -1864,7 +1871,7 @@ grant execute on function public.seller_create_rider_link(text, uuid)
   to anon, authenticated;
 grant execute on function public.get_order_public(uuid)
   to anon, authenticated;
-grant execute on function public.customer_confirm_order(uuid, text, text, text, text, text, text, numeric, numeric, text, text, boolean, text)
+grant execute on function public.customer_confirm_order(uuid, text, text, text, text, text, text, numeric, numeric, text, text, boolean, text, text)
   to anon, authenticated;
 grant execute on function public.customer_cancel_order(uuid, text)
   to anon, authenticated;
