@@ -24,6 +24,7 @@ import { sellerPagePath } from '../../lib/sellerSession.ts'
 import { EXPIRY_HOURS, expiryLabelKey, nearestExpiry } from '../../lib/shopOptions.ts'
 import type { ApiErrorCode } from '../../lib/types.ts'
 import { buildWaLink } from '../../lib/whatsapp.ts'
+import { usePageTitle } from '../../hooks/usePageTitle.ts'
 
 interface CreatedOrder {
   orderId: string
@@ -59,7 +60,8 @@ export function NewOrderPage() {
   const t = useT()
   const showToast = useToast()
   const location = useLocation()
-  const { linkSaved, orders, reload, secret, setLinkSaved, shop } = useSeller()
+  const { linkSaved, orders, reload, secret, setLinkSaved, shop, unseen } = useSeller()
+  usePageTitle(t('pageTitles.builder', { shop: shop.name }), { count: unseen })
   const storageFailed = isNewOrderState(location.state) && location.state.storageFailed === true
   const [orderLine, setOrderLine] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')

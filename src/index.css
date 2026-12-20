@@ -79,7 +79,9 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-select:focus-visible {
+select:focus-visible,
+summary:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
   outline: 2px solid #E8A317;
   outline-offset: 2px;
 }
@@ -434,7 +436,16 @@ p {
 }
 
 .not-found__paper .stamp svg {
-  width: 6rem;
+  width: clamp(9rem, 40vw, 12rem);
+}
+
+/* A short code like "404" fills the stamp instead of sitting small in the middle of it. */
+.not-found__paper .stamp text,
+[dir="rtl"] .not-found__paper .stamp text {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 40px;
+  letter-spacing: 6px;
+  transform: translateY(9px);
 }
 
 .not-found__paper h1 {
@@ -4677,7 +4688,9 @@ body:has(.seller-bottom-bar) .toast-stack {
 
 /* ───────────── Landing ───────────── */
 /* The stamp starts its slam at 2.4x; clip it so that moment never adds a sideways scroll. */
-.app-shell:has(> .landing) {
+.app-shell:has(> .landing),
+.app-shell:has(> .not-found),
+.app-crash {
   overflow-x: clip;
 }
 
@@ -6087,6 +6100,7 @@ body:has(.seller-bottom-bar) .toast-stack {
 .slip-page {
   display: grid;
   min-height: 100svh;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   justify-items: center;
   gap: 1.25rem;
@@ -6315,4 +6329,97 @@ body:has(.seller-bottom-bar) .toast-stack {
   .rider-skeleton span {
     animation: none;
   }
+}
+
+/* ───────────── Offline bar ───────────── */
+.offline-bar {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-block: max(0.35rem, env(safe-area-inset-top)) 0.35rem;
+  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  border-block-end: 2px solid #1F1D18;
+  background: #E8A317;
+  color: #1F1D18;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  animation: offline-bar-in 200ms ease-out both;
+}
+
+.offline-bar svg {
+  flex: none;
+}
+
+@keyframes offline-bar-in {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+
+@media print {
+  .offline-bar {
+    display: none !important;
+  }
+}
+
+/* ───────────── Crash page (error boundary) ───────────── */
+.app-crash {
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+}
+
+.app-crash__header {
+  padding-block: max(1.1rem, env(safe-area-inset-top)) 1rem;
+  padding-inline: max(1.1rem, env(safe-area-inset-left)) max(1.1rem, env(safe-area-inset-right));
+  border-block-end: 1px dashed #CFC4A6;
+}
+
+.app-crash__main {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 1.5rem max(1rem, env(safe-area-inset-right)) 3rem max(1rem, env(safe-area-inset-left));
+}
+
+.app-crash__paper {
+  display: grid;
+  width: min(100%, 36rem);
+  justify-items: start;
+  gap: 1rem;
+  padding: clamp(1.3rem, 5vw, 2.5rem);
+  box-shadow: 5px 5px 0 #CFC4A6;
+}
+
+.app-crash__paper .stamp svg {
+  width: 7rem;
+}
+
+.app-crash__paper h1 {
+  margin: 0;
+  color: #0E3B2A;
+  font-size: clamp(2rem, 8vw, 3rem);
+}
+
+.app-crash__paper > p:not(.eyebrow) {
+  color: #6B6454;
+}
+
+.app-crash__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offline-bar {
+    animation: none;
+  }
+}
+
+[dir="rtl"] .not-found__arrow {
+  transform: scaleX(-1);
 }

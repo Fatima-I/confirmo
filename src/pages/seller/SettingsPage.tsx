@@ -12,10 +12,13 @@ import { useSeller } from '../../hooks/useSeller.ts'
 import { useT } from '../../i18n/hooks.ts'
 import { isEmbedded } from '../../lib/embed.ts'
 import { sellerPagePath } from '../../lib/sellerSession.ts'
+import { usePageTitle } from '../../hooks/usePageTitle.ts'
 
 /** /s/:secret/settings. The /demo frame has no settings (no link reset, delete or PIN), so it goes to the board. */
 export function SettingsPage() {
-  const { secret } = useSeller()
+  const t = useT()
+  const { secret, shop, unseen } = useSeller()
+  usePageTitle(t('pageTitles.settings', { shop: shop.name }), { count: unseen })
   if (isEmbedded()) return <Navigate replace to={sellerPagePath(secret)} />
   return <SettingsContent />
 }

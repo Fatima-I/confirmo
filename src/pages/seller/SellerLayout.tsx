@@ -27,6 +27,8 @@ import { notify } from '../../lib/notify.ts'
 import { upsertSavedShop } from '../../lib/shopList.ts'
 import type { TranslationKey } from '../../i18n/types.ts'
 import type { ApiErrorCode, OrderStatus, SellerOrder, Shop, TodayStats } from '../../lib/types.ts'
+import { usePageTitle } from '../../hooks/usePageTitle.ts'
+import { BRAND_NAME } from '../../config/brand.ts'
 
 const HIGHLIGHT_MS = 2600
 
@@ -78,7 +80,10 @@ function LayoutSkeleton() {
 
 /** Route element for /s/:secret; remounts the layout whenever the secret changes. */
 export function SellerRoute() {
+  const t = useT()
   const { secret } = useParams()
+  // Every seller page holds a private link: never listed by search engines.
+  usePageTitle(secret ? null : t('pageTitles.invalidSeller', { app: BRAND_NAME }), { noindex: true })
   if (!secret) return <InvalidSellerLink />
   return <SellerLayout key={secret} secret={secret} />
 }
@@ -113,6 +118,13 @@ function SellerLayout({ secret }: { secret: string }) {
       active = false
     }
   }, [attempt, secret])
+
+  // The pages inside the workspace name their own tab; until then the layout does.
+  let layoutTitle: string | null = null
+  if (error === 'invalid_secret') layoutTitle = t('pageTitles.invalidSeller', { app: BRAND_NAME })
+  else if (!shop) layoutTitle = t('pageTitles.sellerLoading', { app: BRAND_NAME })
+  else if (shop.has_pin && !unlocked) layoutTitle = t('pageTitles.sellerLocked', { shop: shop.name })
+  usePageTitle(layoutTitle)
 
   if (error === 'invalid_secret') return <InvalidSellerLink />
   if (!shop && error) {
@@ -178,17 +190,6 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
     }
   }, [])
 
-  useEffect(() => {
-    const original = document.title
-    return () => {
-      document.title = original
-    }
-  }, [])
-  useEffect(() => {
-    // The slip page names its own tab (the order code).
-    if (onSlip) return
-    document.title = unseen > 0 ? `(${unseen}) ${shop.name}` : shop.name
-  }, [onSlip, shop.name, unseen])
 
   const detectConfirmations = useCallback((orders: SellerOrder[]) => {
     const previous = snapshotRef.current
@@ -287,13 +288,14 @@ function SellerWorkspace({ onShopChange, secret, shop }: { secret: string; shop:
     reload,
     highlighted,
     needsAction,
+    unseen,
     muted,
     setMuted,
     autoWhatsApp,
     setAutoWhatsApp,
     linkSaved,
     setLinkSaved,
-  }), [autoWhatsApp, data, error, highlighted, lastUpdated, linkSaved, loading, muted, needsAction, orders, reload, secret, setAutoWhatsApp, setMuted, shop, updateShop])
+  }), [autoWhatsApp, data, error, highlighted, lastUpdated, linkSaved, loading, muted, needsAction, orders, reload, secret, setAutoWhatsApp, setMuted, shop, unseen, updateShop])
 
   // The parcel slip is a print page: inside the PIN gate, but without the sidebar and tabs.
   if (onSlip) {

@@ -18,6 +18,8 @@ import { SHOP_COLOURS } from '../lib/shopOptions.ts'
 import { savedShopName } from '../lib/shopList.ts'
 import type { ApiErrorCode } from '../lib/types.ts'
 import type { NewOrderLocationState } from './seller/NewOrderPage.tsx'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
+import { BRAND_NAME } from '../config/brand.ts'
 
 type CheckState = 'checking' | 'setup' | { redirect: string }
 
@@ -31,6 +33,7 @@ function apiErrorCode(error: unknown): ApiErrorCode {
  */
 export function NewOrder() {
   const t = useT()
+  usePageTitle(t('pageTitles.newShop', { app: BRAND_NAME }))
   const { lang } = useLang()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()

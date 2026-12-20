@@ -12,6 +12,7 @@ import type { TranslationKey } from '../i18n/types.ts'
 import { getOrderPublic } from '../lib/api.ts'
 import { DEMO_SHOP_NAME, resetDemo, startDemo, type DemoSession } from '../lib/demoSession.ts'
 import { isOpenOrderMessage } from '../lib/embed.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 type Screen = 'customer' | 'seller'
 type Phase =
@@ -148,15 +149,7 @@ export function Demo() {
     return () => window.removeEventListener('message', onMessage)
   }, [])
 
-  useEffect(() => {
-    const original = document.title
-    return () => {
-      document.title = original
-    }
-  }, [])
-  useEffect(() => {
-    document.title = `${t('demo.pageTitle')} · ${BRAND_NAME}`
-  }, [t])
+  usePageTitle(t('pageTitles.demo', { app: BRAND_NAME }))
 
   const reset = async () => {
     const old = phase.kind === 'ready' ? phase.session : null

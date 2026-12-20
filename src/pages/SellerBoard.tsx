@@ -31,6 +31,7 @@ import { isEmbedded } from '../lib/embed.ts'
 import { relativeTime } from '../lib/format.ts'
 import type { TellCustomerTarget } from '../lib/sellerMessages.ts'
 import { hideLinkBannerForSession, isLinkBannerHidden, sellerPagePath } from '../lib/sellerSession.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 const SEARCH_DEBOUNCE_MS = 250
 
@@ -76,7 +77,9 @@ export function SellerBoard() {
     setLinkSaved,
     shop,
     stats,
+    unseen,
   } = useSeller()
+  usePageTitle(t('pageTitles.board', { shop: shop.name }), { count: unseen })
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [activeColumn, setActiveColumn] = useState<BoardColumn | null>(null)

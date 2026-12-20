@@ -17,6 +17,8 @@ export interface SellerContextValue {
   highlighted: ReadonlySet<string>
   /** Confirmed orders not yet dispatched plus orders whose customer is not answering. */
   needsAction: number
+  /** Customer confirmations that arrived while the tab was in the background. */
+  unseen: number
   muted: boolean
   setMuted: (muted: boolean) => void
   autoWhatsApp: boolean

@@ -32,6 +32,8 @@ import { formatPkPhone, isValidPkPhone, normalizePkPhone } from '../lib/phone.ts
 import type { ApiErrorCode, OrderEvent, OrderStatus, PaymentMethod, PublicOrder } from '../lib/types.ts'
 import { buildWaLink } from '../lib/whatsapp.ts'
 import { useToast } from '../components/ui/useToast.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
+import { BRAND_NAME } from '../config/brand.ts'
 
 const CITY_OPTIONS = [
   ['karachi', 'Karachi'],
@@ -324,6 +326,9 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
     if (message) notify(message)
   }, [data, notifyOn, orderId])
   const order = orderOverride ?? data
+  usePageTitle(order
+    ? t('pageTitles.customer', { code: order.code, shop: order.shop.name })
+    : t('pageTitles.customerLoading', { app: BRAND_NAME }), { noindex: true })
   const activeStatus: OrderStatus | null = forceExpired ? 'expired' : order?.status ?? null
   const showsPakka = activeStatus === 'confirmed' && order?.accepted === true
   // Decided once, the first time this page sees the accepted order: slam it in, or show it still if it was already shown.
@@ -1041,6 +1046,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
 export function CustomerOrder() {
   const { orderId } = useParams()
   const t = useT()
+  usePageTitle(orderId ? null : t('pageTitles.customerLoading', { app: BRAND_NAME }), { noindex: true })
   if (!orderId) {
     return <AppShell className="customer-order-page"><ErrorState message={t('errors.order_not_found')} /></AppShell>
   }

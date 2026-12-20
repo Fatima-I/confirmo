@@ -16,6 +16,7 @@ import { ApiError, riderGetOrder, riderSetOutcome } from '../lib/api.ts'
 import { copyText } from '../lib/clipboard.ts'
 import { formatPkPhone, normalizePkPhone, toWhatsAppNumber } from '../lib/phone.ts'
 import type { ApiErrorCode, RiderOrder } from '../lib/types.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 type Outcome = 'delivered' | 'unreachable' | 'refused'
 
@@ -44,17 +45,6 @@ const OUTCOME_KEYS: Record<Outcome, { button: TranslationKey; prompt: Translatio
     doneTitle: 'rider.doneRefusedTitle',
     doneBody: 'rider.doneRefusedBody',
   },
-}
-
-/** Asks search engines not to list this page while it is open. */
-function useNoIndex() {
-  useEffect(() => {
-    const meta = document.createElement('meta')
-    meta.name = 'robots'
-    meta.content = 'noindex'
-    document.head.append(meta)
-    return () => meta.remove()
-  }, [])
 }
 
 function errorCode(error: unknown): ApiErrorCode {
@@ -112,8 +102,6 @@ export function Rider() {
   const [changed, setChanged] = useState(false)
   const requestId = useRef(0)
 
-  useNoIndex()
-
   const load = useCallback(async () => {
     const current = ++requestId.current
     try {
@@ -148,15 +136,7 @@ export function Rider() {
     }
   }, [load])
 
-  useEffect(() => {
-    const original = document.title
-    return () => {
-      document.title = original
-    }
-  }, [])
-  useEffect(() => {
-    document.title = order ? t('rider.pageTitle', { code: order.code, shop: order.shop_name }) : t('rider.title')
-  }, [order, t])
+  usePageTitle(order ? t('pageTitles.rider', { code: order.code }) : t('pageTitles.riderLoading'), { noindex: true })
 
   const retry = () => {
     setLoading(true)

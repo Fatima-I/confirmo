@@ -14,6 +14,7 @@ import { findCourier } from '../../lib/couriers.ts'
 import { formatPkPhone } from '../../lib/phone.ts'
 import { customerLinkFor, sellerPagePath } from '../../lib/sellerSession.ts'
 import type { ApiErrorCode, SellerOrderDetail } from '../../lib/types.ts'
+import { usePageTitle } from '../../hooks/usePageTitle.ts'
 
 /** Items that still fit the A6 slip; the rest are summed up in one line. */
 const MAX_SLIP_ITEMS = 6
@@ -59,15 +60,9 @@ export function ParcelSlipPage() {
     return () => style.remove()
   }, [])
 
-  useEffect(() => {
-    const original = document.title
-    return () => {
-      document.title = original
-    }
-  }, [])
-  useEffect(() => {
-    document.title = order ? t('slip.pageTitle', { code: order.code }) : t('slip.title')
-  }, [order, t])
+  usePageTitle(order
+    ? t('pageTitles.slip', { code: order.code, shop: shop.name })
+    : t('pageTitles.slipLoading', { shop: shop.name }))
 
   const toolbar = (
     <div className="slip-toolbar">

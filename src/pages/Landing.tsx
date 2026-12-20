@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { BRAND_NAME } from '../config/brand.ts'
@@ -13,6 +13,7 @@ import { Paper } from '../components/ui/Paper.tsx'
 import { Stamp } from '../components/ui/Stamp.tsx'
 import { EXAMPLE_ORDER_LINE, parseOrderLine } from '../lib/parseOrder.ts'
 import { getSellerSecret, sellerPagePath } from '../lib/sellerSession.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 const HOW_STEPS: { title: TranslationKey; body: TranslationKey }[] = [
   { title: 'landing.step1Title', body: 'landing.step1Body' },
@@ -87,15 +88,7 @@ export function Landing() {
   const t = useT()
   const [sellerSecret] = useState(getSellerSecret)
 
-  useEffect(() => {
-    const original = document.title
-    return () => {
-      document.title = original
-    }
-  }, [])
-  useEffect(() => {
-    document.title = t('landing.pageTitle', { app: BRAND_NAME })
-  }, [t])
+  usePageTitle(t('pageTitles.landing', { app: BRAND_NAME }))
 
   const footer = (
     <div className="landing-footer">

@@ -1,6 +1,8 @@
 import { Route, Routes } from 'react-router-dom'
 import { isSupabaseConfigured } from './lib/supabase.ts'
 import { useT } from './i18n/hooks.ts'
+import { BRAND_NAME } from './config/brand.ts'
+import { usePageTitle } from './hooks/usePageTitle.ts'
 import { ErrorState } from './components/ui/ErrorState.tsx'
 import { CustomerOrder } from './pages/CustomerOrder.tsx'
 import { Demo } from './pages/Demo.tsx'
@@ -35,6 +37,7 @@ function AppRoutes() {
 
 function ConfigurationError() {
   const t = useT()
+  usePageTitle(t('pageTitles.setupError', { app: BRAND_NAME }))
   return <main className="config-error"><ErrorState message={t('errors.supabaseMissing')} /></main>
 }
 
