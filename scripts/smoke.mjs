@@ -12,6 +12,7 @@ if (!url || !anonKey) {
 const client = createClient(url, anonKey)
 let sellerSecret
 let demoSecret
+const extraShopSecrets = []
 let sellerShopId
 let shopSignalKey
 const createdEntityIds = new Set()
@@ -86,6 +87,10 @@ async function runSmoke() {
     assert.equal(typeof result.signal_key, 'string')
     assert.equal('shop_id' in result, false)
     assert.equal('secret' in result, false)
+    assert.equal(result.customer_phone, '03001234567', 'seller-entered customer phone is returned for prefill')
+    assert.equal(typeof result.shop.pay_cod, 'boolean')
+    assert.equal(typeof result.shop.pay_advance, 'boolean')
+    assert.equal(typeof result.shop.advance_percent, 'number')
     return result
   })
 
@@ -216,6 +221,118 @@ async function runSmoke() {
     }
   })
 
+  const advanceShop = await step('create shop with cod and 50% advance', async () => {
+    const result = await rpc('create_shop', {
+      name: 'Confirmo Smoke Advance',
+      color: '#17624A',
+      logo: null,
+      whatsapp: '03001234567',
+      payment: { jazzcash: '03001234567' },
+      language: 'en',
+      expiry_hours: 48,
+      pay_cod: true,
+      pay_advance: true,
+      advance_percent: 50,
+    })
+    extraShopSecrets.push(result.secret)
+    createdEntityIds.add(result.shop.id)
+    assert.equal(result.shop.pay_cod, true)
+    assert.equal(result.shop.pay_advance, true)
+    assert.equal(result.shop.advance_percent, 50)
+    return result
+  })
+
+  const advanceOrder = await step('create order with total 3750', async () => {
+    const result = await rpc('seller_create_order', {
+      secret: advanceShop.secret,
+      items: [{ name: 'Smoke-test suit', option: null, quantity: 1, unit_price: 3500 }],
+      delivery_fee: 250,
+      discount: 0,
+      expiry_hours: 48,
+      customer_phone: null,
+      lang: 'en',
+    })
+    createdEntityIds.add(result.order_id)
+    const publicResult = await rpc('get_order_public', { order_id: result.order_id })
+    assert.equal(publicResult.total, 3750)
+    assert.equal(publicResult.shop.pay_advance, true)
+    assert.equal(publicResult.shop.advance_percent, 50)
+    return result
+  })
+
+  await step('customer confirms with advance and owes 1875 now', async () => {
+    const result = await rpc('customer_confirm_order', {
+      order_id: advanceOrder.order_id,
+      name: 'Smoke Advance Customer',
+      phone: '03001234567',
+      city: 'Karachi',
+      area: 'Clifton',
+      address: '2 Smoke Test Road',
+      landmark: null,
+      lat: null,
+      lng: null,
+      payment_method: 'advance',
+      screenshot: null,
+      consented: true,
+      lang: 'en',
+    })
+    assert.equal(result.status, 'confirmed')
+    assert.equal(result.payment_method, 'advance')
+    assert.equal(result.advance_due, 1875)
+  })
+
+  await step('rider collects only the 1875 balance', async () => {
+    const link = await rpc('seller_create_rider_link', {
+      secret: advanceShop.secret,
+      order_id: advanceOrder.order_id,
+    })
+    const riderOrder = await rpc('rider_get_order', { token: link.token })
+    assert.equal(riderOrder.cod_amount, 1875)
+  })
+
+  await step('cod-only shop rejects advance payment', async () => {
+    const codShop = await rpc('create_shop', {
+      name: 'Confirmo Smoke COD Only',
+      color: '#17624A',
+      logo: null,
+      whatsapp: '03001234567',
+      payment: {},
+      language: 'en',
+      expiry_hours: 48,
+      pay_cod: true,
+      pay_advance: false,
+      advance_percent: 100,
+    })
+    extraShopSecrets.push(codShop.secret)
+    createdEntityIds.add(codShop.shop.id)
+    assert.equal(codShop.shop.pay_advance, false)
+    const order = await rpc('seller_create_order', {
+      secret: codShop.secret,
+      items: [{ name: 'Smoke-test cap', option: null, quantity: 1, unit_price: 1200 }],
+      delivery_fee: 0,
+      discount: 0,
+      expiry_hours: 48,
+      customer_phone: null,
+      lang: 'en',
+    })
+    createdEntityIds.add(order.order_id)
+    await expectRpcError('customer_confirm_order', {
+      order_id: order.order_id,
+      name: 'Smoke COD Customer',
+      phone: '03001234567',
+      city: 'Lahore',
+      area: 'Johar Town',
+      address: '3 Smoke Test Lane',
+      landmark: null,
+      lat: null,
+      lng: null,
+      payment_method: 'advance',
+      screenshot: null,
+      consented: true,
+      lang: 'en',
+    }, 'validation_failed')
+  })
+
   await step('privacy: retired order_signals table is unavailable', async () => {
     const { error } = await client.from('order_signals').select('*').limit(1)
     assert.ok(error, 'order_signals unexpectedly remains readable')
@@ -233,6 +350,15 @@ try {
       console.log('PASS cleanup test shop')
     } catch (error) {
       console.error(`FAIL cleanup test shop: ${error instanceof Error ? error.message : String(error)}`)
+      process.exitCode = 1
+    }
+  }
+  for (const secret of extraShopSecrets) {
+    try {
+      await rpc('seller_delete_shop', { secret })
+      console.log('PASS cleanup payment test shop')
+    } catch (error) {
+      console.error(`FAIL cleanup payment test shop: ${error instanceof Error ? error.message : String(error)}`)
       process.exitCode = 1
     }
   }

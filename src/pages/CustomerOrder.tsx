@@ -9,6 +9,7 @@ import { Ltr } from '../components/ui/Ltr.tsx'
 import { Money } from '../components/ui/Money.tsx'
 import { Paper } from '../components/ui/Paper.tsx'
 import { Stamp } from '../components/ui/Stamp.tsx'
+import { Template } from '../components/ui/Template.tsx'
 import { useLiveRefresh } from '../hooks/useLiveRefresh.ts'
 import { useLang, useT } from '../i18n/hooks.ts'
 import type { TranslationKey } from '../i18n/types.ts'
@@ -20,6 +21,7 @@ import {
 } from '../lib/api.ts'
 import { findCourier } from '../lib/couriers.ts'
 import { formatDateTime, relativeTime } from '../lib/format.ts'
+import { acceptedMethods, advanceAmount, balanceAmount, orderPaymentSplit } from '../lib/payment.ts'
 import { formatPkPhone, isValidPkPhone, normalizePkPhone } from '../lib/phone.ts'
 import type { ApiErrorCode, OrderStatus, PaymentMethod, PublicOrder } from '../lib/types.ts'
 import { buildWaLink } from '../lib/whatsapp.ts'
@@ -140,6 +142,7 @@ function OrderReceipt({
 }) {
   const t = useT()
   const items = [...order.items].sort((a, b) => a.position - b.position)
+  const paymentSplit = order.status === 'waiting' ? null : orderPaymentSplit(order)
   return (
     <Paper as="article" receipt className="customer-order__receipt" aria-label={t('customerOrder.receiptHeading')}>
       <div className="customer-order__receipt-head">
@@ -176,6 +179,20 @@ function OrderReceipt({
           <Money amount={order.total} />
         </div>
       </div>
+      {paymentSplit && (
+        <dl className="customer-order__payment-summary" aria-label={t('customerOrder.paymentTitle')}>
+          {paymentSplit.kind === 'advance' ? (
+            <>
+              <div><dt>{t('customerOrder.summaryAdvance')}</dt><dd><Money amount={paymentSplit.advance} /></dd></div>
+              {paymentSplit.balance > 0 && (
+                <div><dt>{t('customerOrder.summaryBalance')}</dt><dd><Money amount={paymentSplit.balance} /></dd></div>
+              )}
+            </>
+          ) : (
+            <div><dt>{t('customerOrder.summaryCod')}</dt><dd><Money amount={paymentSplit.total} /></dd></div>
+          )}
+        </dl>
+      )}
     </Paper>
   )
 }
@@ -249,7 +266,8 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
       setAddress(result.address ?? '')
       setLandmark(result.landmark ?? '')
       if (result.lat !== null && result.lng !== null) setLocation({ lat: result.lat, lng: result.lng })
-      setPaymentMethod(result.payment_method ?? 'cod')
+      const methods = acceptedMethods(result.shop)
+      setPaymentMethod(result.payment_method && methods.includes(result.payment_method) ? result.payment_method : methods[0])
       setConsented(result.consented)
     }
     return result
@@ -265,7 +283,11 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
   const cityValid = cityValue.length > 0
   const areaValid = area.trim().length > 0
   const addressValid = address.trim().length > 0
-  const formValid = nameValid && phoneValid && cityValid && areaValid && addressValid && Boolean(paymentMethod) && consented
+  const methods = order ? acceptedMethods(order.shop) : []
+  const selectedMethod: PaymentMethod | null = paymentMethod && methods.includes(paymentMethod)
+    ? paymentMethod
+    : methods.length === 1 ? methods[0] : null
+  const formValid = nameValid && phoneValid && cityValid && areaValid && addressValid && Boolean(selectedMethod) && consented
 
   if (error instanceof ApiError && error.code === 'order_not_found') {
     return <AppShell className="customer-order-page"><ErrorState message={t('errors.order_not_found')} /></AppShell>
@@ -303,7 +325,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
             ? 'customerOrder.confirmReasonArea'
             : !addressValid
               ? 'customerOrder.confirmReasonAddress'
-              : !paymentMethod
+              : !selectedMethod
                 ? 'customerOrder.confirmReasonPayment'
                 : !consented
                   ? 'customerOrder.confirmReasonConsent'
@@ -313,7 +335,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
     event.preventDefault()
     setAttempted(true)
     setConfirmError(null)
-    if (!formValid || !paymentMethod || processingScreenshot) return
+    if (!formValid || !selectedMethod || processingScreenshot) return
     const normalizedPhone = normalizePkPhone(phone)
     if (!normalizedPhone) return
     setConfirming(true)
@@ -328,8 +350,8 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
         landmark: landmark.trim() || null,
         lat: location?.lat ?? null,
         lng: location?.lng ?? null,
-        payment_method: paymentMethod,
-        screenshot,
+        payment_method: selectedMethod,
+        screenshot: selectedMethod === 'advance' ? screenshot : null,
         consented,
         lang,
       })
@@ -447,11 +469,22 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
   }
 
   const sendConfirmationOnWhatsApp = () => {
+    const formatAmount = (amount: number) =>
+      new Intl.NumberFormat(lang === 'ur' ? 'ur-PK' : 'en-PK', { maximumFractionDigits: 0 }).format(amount)
+    const split = orderPaymentSplit(order)
+    const paymentLine = split?.kind === 'advance'
+      ? split.balance > 0
+        ? t('customerOrder.messagePaymentAdvance', { advance: formatAmount(split.advance), balance: formatAmount(split.balance) })
+        : t('customerOrder.messagePaymentAdvanceFull', { advance: formatAmount(split.advance) })
+      : split?.kind === 'cod'
+        ? t('customerOrder.messagePaymentCod', { total: formatAmount(split.total) })
+        : ''
     const message = t('customerOrder.confirmedMessage', {
       code: order.code,
       name: name.trim() || order.customer_name || '',
-      total: new Intl.NumberFormat(lang === 'ur' ? 'ur-PK' : 'en-PK', { maximumFractionDigits: 0 }).format(order.total),
-    })
+      total: formatAmount(order.total),
+      payment: paymentLine,
+    }).trim()
     const link = buildWaLink(order.shop.whatsapp, message)
     if (link) window.location.assign(link)
     else showToast(t('errors.unknown'))
@@ -476,6 +509,33 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
     { key: 'bank_account', label: t('customerOrder.accountNumber'), value: order.shop.payment.bank_account },
     { key: 'account_title', label: t('customerOrder.accountTitle'), value: order.shop.payment.account_title },
   ].filter((detail): detail is typeof detail & { value: string } => Boolean(detail.value?.trim()))
+
+  const advancePercent = order.shop.advance_percent
+  const advanceNow = advanceAmount(order.total, advancePercent)
+  const advanceLater = balanceAmount(order.total, advancePercent)
+  const methodCopy = (method: PaymentMethod) => (
+    <span className="customer-order__payment-copy">
+      <span className="customer-order__payment-name">
+        {t(method === 'cod' ? 'customerOrder.cashOnDelivery' : 'customerOrder.advancePayment')}
+      </span>
+      {method === 'cod' ? (
+        <span className="customer-order__payment-detail">
+          <Template text={t('customerOrder.codCardDetail')} values={{ amount: <Money amount={order.total} /> }} />
+        </span>
+      ) : (
+        <>
+          <span className="customer-order__payment-detail customer-order__payment-detail--strong">
+            <Template text={t('customerOrder.advanceCardNow')} values={{ amount: <Money amount={advanceNow} /> }} />
+          </span>
+          {advancePercent < 100 && advanceLater > 0 && (
+            <span className="customer-order__payment-detail">
+              <Template text={t('customerOrder.advanceCardLater')} values={{ amount: <Money amount={advanceLater} /> }} />
+            </span>
+          )}
+        </>
+      )}
+    </span>
+  )
 
   const timeline = [...order.events].sort((first, second) =>
     new Date(second.created_at).getTime() - new Date(first.created_at).getTime(),
@@ -657,39 +717,38 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
 
                 <fieldset className="customer-order__payment">
                   <legend>{t('customerOrder.paymentTitle')}</legend>
-                  <div className="customer-order__payment-options">
-                    <label className="customer-order__payment-choice">
-                      <input
-                        type="radio"
-                        name="payment-method"
-                        value="cod"
-                        checked={paymentMethod === 'cod'}
-                        disabled={processingScreenshot}
-                        onChange={() => {
-                          setPaymentMethod('cod')
-                          removeScreenshot()
-                        }}
-                      />
-                      <span>{t('customerOrder.cashOnDelivery')}</span>
-                    </label>
-                    <label className="customer-order__payment-choice">
-                      <input
-                        type="radio"
-                        name="payment-method"
-                        value="advance"
-                        checked={paymentMethod === 'advance'}
-                        disabled={processingScreenshot}
-                        onChange={() => setPaymentMethod('advance')}
-                      />
-                      <span>{t('customerOrder.advancePayment')}</span>
-                    </label>
-                  </div>
-                  {!paymentMethod && attempted && <p className="field__error">{t('customerOrder.paymentRequired')}</p>}
+                  {methods.length === 1 ? (
+                    <div className="customer-order__payment-choice customer-order__payment-choice--static">
+                      {methodCopy(methods[0])}
+                    </div>
+                  ) : (
+                    <div className="customer-order__payment-options">
+                      {methods.map((method) => (
+                        <label className="customer-order__payment-choice" key={method}>
+                          <input
+                            type="radio"
+                            name="payment-method"
+                            value={method}
+                            checked={selectedMethod === method}
+                            disabled={processingScreenshot}
+                            onChange={() => {
+                              setPaymentMethod(method)
+                              if (method === 'cod') removeScreenshot()
+                            }}
+                          />
+                          {methodCopy(method)}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  {!selectedMethod && attempted && <p className="field__error">{t('customerOrder.paymentRequired')}</p>}
                 </fieldset>
 
-                {paymentMethod === 'advance' && (
+                {selectedMethod === 'advance' && (
                   <div className="customer-order__advance">
-                    <p>{t('customerOrder.advanceDescription')}</p>
+                    <p>
+                      <Template text={t('customerOrder.advanceDescription')} values={{ amount: <Money amount={advanceNow} /> }} />
+                    </p>
                     {paymentDetails.length > 0 && (
                       <dl className="customer-order__payment-details">
                         {paymentDetails.map((detail) => (
@@ -708,6 +767,7 @@ function CustomerOrderContent({ orderId }: { orderId: string }) {
                         ))}
                       </dl>
                     )}
+                    <p className="customer-order__advance-note">{t('customerOrder.advanceConfirmNote', { shop: order.shop.name })}</p>
                     <Field
                       id="payment-screenshot"
                       label={t('customerOrder.screenshot')}

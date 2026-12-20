@@ -4,27 +4,56 @@ language plpgsql
 security definer
 set search_path = public, extensions
 as $$
+declare
+  v_method jsonb;
+  v_key text;
+  v_val jsonb;
 begin
   if p_payment is null or jsonb_typeof(p_payment) <> 'object' then
     return false;
   end if;
 
-  return not exists (
-    select 1
-    from jsonb_each(p_payment) as entry(key, value)
-    where entry.key not in (
-      'jazzcash',
-      'easypaisa',
-      'bank_name',
-      'bank_account',
-      'account_title'
-    )
-      or jsonb_typeof(entry.value) not in ('string', 'null')
-      or (
-        jsonb_typeof(entry.value) = 'string'
-        and char_length(entry.value #>> '{}') > 500
-      )
-  );
+  -- legacy flat keys (strings) plus 'methods' (array of account objects)
+  for v_key, v_val in select e.key, e.value from jsonb_each(p_payment) as e(key, value)
+  loop
+    if v_key = 'methods' then
+      if jsonb_typeof(v_val) <> 'array' or jsonb_array_length(v_val) > 10 then
+        return false;
+      end if;
+      for v_method in select m.value from jsonb_array_elements(v_val) as m(value)
+      loop
+        if jsonb_typeof(v_method) <> 'object' then
+          return false;
+        end if;
+        if exists (
+          select 1 from jsonb_each(v_method) as f(key, value)
+          where f.key not in ('type', 'label', 'bank_name', 'account_title', 'account_number')
+            or jsonb_typeof(f.value) <> 'string'
+            or char_length(f.value #>> '{}') > 200
+        ) then
+          return false;
+        end if;
+        if coalesce(v_method ->> 'type', '') not in
+          ('jazzcash', 'easypaisa', 'sadapay', 'nayapay', 'bank', 'other')
+        then
+          return false;
+        end if;
+        if char_length(btrim(coalesce(v_method ->> 'account_number', ''))) = 0 then
+          return false;
+        end if;
+      end loop;
+    elsif v_key in ('jazzcash', 'easypaisa', 'bank_name', 'bank_account', 'account_title') then
+      if jsonb_typeof(v_val) not in ('string', 'null')
+        or (jsonb_typeof(v_val) = 'string' and char_length(v_val #>> '{}') > 500)
+      then
+        return false;
+      end if;
+    else
+      return false;
+    end if;
+  end loop;
+
+  return true;
 end;
 $$;
 
@@ -166,6 +195,7 @@ begin
     'lat', v_order.lat,
     'lng', v_order.lng,
     'payment_method', v_order.payment_method,
+    'advance_due', v_order.advance_due,
     'consented', v_order.consented,
     'has_screenshot', v_order.payment_screenshot is not null,
     'events', v_events,
@@ -175,11 +205,16 @@ begin
       'color', v_shop.color,
       'whatsapp', v_shop.whatsapp,
       'payment', v_shop.payment,
-      'language', v_shop.language
+      'language', v_shop.language,
+      'pay_cod', v_shop.pay_cod,
+      'pay_advance', v_shop.pay_advance,
+      'advance_percent', v_shop.advance_percent
     )
   );
 end;
 $$;
+
+drop function if exists public.create_shop(text, text, text, text, jsonb, text, integer);
 
 create or replace function public.create_shop(
   name text,
@@ -188,7 +223,10 @@ create or replace function public.create_shop(
   whatsapp text,
   payment jsonb,
   language text,
-  expiry_hours integer
+  expiry_hours integer,
+  pay_cod boolean default true,
+  pay_advance boolean default false,
+  advance_percent integer default 100
 )
 returns jsonb
 language plpgsql
@@ -210,6 +248,11 @@ begin
     or create_shop.language not in ('en', 'ur')
     or create_shop.expiry_hours is null
     or create_shop.expiry_hours not between 1 and 720
+    or create_shop.pay_cod is null
+    or create_shop.pay_advance is null
+    or (not create_shop.pay_cod and not create_shop.pay_advance)
+    or create_shop.advance_percent is null
+    or create_shop.advance_percent not between 10 and 100
   then
     raise exception using message = 'validation_failed';
   end if;
@@ -237,7 +280,10 @@ begin
     whatsapp,
     payment,
     language,
-    default_expiry_hours
+    default_expiry_hours,
+    pay_cod,
+    pay_advance,
+    advance_percent
   )
   values (
     btrim(create_shop.name),
@@ -246,7 +292,10 @@ begin
     v_whatsapp,
     v_payment,
     create_shop.language,
-    create_shop.expiry_hours
+    create_shop.expiry_hours,
+    create_shop.pay_cod,
+    create_shop.pay_advance,
+    create_shop.advance_percent
   )
   returning * into v_shop;
 
@@ -265,6 +314,9 @@ begin
       'payment', v_shop.payment,
       'language', v_shop.language,
       'default_expiry_hours', v_shop.default_expiry_hours,
+      'pay_cod', v_shop.pay_cod,
+      'pay_advance', v_shop.pay_advance,
+      'advance_percent', v_shop.advance_percent,
       'is_demo', v_shop.is_demo,
       'created_at', v_shop.created_at
     )
@@ -304,6 +356,9 @@ begin
     'payment', v_shop.payment,
     'language', v_shop.language,
     'default_expiry_hours', v_shop.default_expiry_hours,
+    'pay_cod', v_shop.pay_cod,
+    'pay_advance', v_shop.pay_advance,
+    'advance_percent', v_shop.advance_percent,
     'is_demo', v_shop.is_demo,
     'created_at', v_shop.created_at
   );
@@ -341,7 +396,10 @@ begin
         'whatsapp',
         'payment',
         'language',
-        'default_expiry_hours'
+        'default_expiry_hours',
+        'pay_cod',
+        'pay_advance',
+        'advance_percent'
       )
     )
   then
@@ -416,6 +474,25 @@ begin
     end if;
   end if;
 
+  if seller_update_shop.patch ? 'pay_cod'
+    and jsonb_typeof(seller_update_shop.patch -> 'pay_cod') <> 'boolean'
+  then
+    raise exception using message = 'validation_failed';
+  end if;
+  if seller_update_shop.patch ? 'pay_advance'
+    and jsonb_typeof(seller_update_shop.patch -> 'pay_advance') <> 'boolean'
+  then
+    raise exception using message = 'validation_failed';
+  end if;
+  if seller_update_shop.patch ? 'advance_percent' then
+    if jsonb_typeof(seller_update_shop.patch -> 'advance_percent') <> 'number'
+      or seller_update_shop.patch ->> 'advance_percent' !~ '^[0-9]{2,3}$'
+      or (seller_update_shop.patch ->> 'advance_percent')::integer not between 10 and 100
+    then
+      raise exception using message = 'validation_failed';
+    end if;
+  end if;
+
   v_payment := case
     when seller_update_shop.patch -> 'payment' = 'null'::jsonb then '{}'::jsonb
     else seller_update_shop.patch -> 'payment'
@@ -431,7 +508,10 @@ begin
         default_expiry_hours = case
           when seller_update_shop.patch ? 'default_expiry_hours' then v_expiry
           else s.default_expiry_hours
-        end
+        end,
+        pay_cod = case when seller_update_shop.patch ? 'pay_cod' then (seller_update_shop.patch ->> 'pay_cod')::boolean else s.pay_cod end,
+        pay_advance = case when seller_update_shop.patch ? 'pay_advance' then (seller_update_shop.patch ->> 'pay_advance')::boolean else s.pay_advance end,
+        advance_percent = case when seller_update_shop.patch ? 'advance_percent' then (seller_update_shop.patch ->> 'advance_percent')::integer else s.advance_percent end
     where s.id = v_shop_id
     returning s.* into v_shop;
 
@@ -449,6 +529,9 @@ begin
     'payment', v_shop.payment,
     'language', v_shop.language,
     'default_expiry_hours', v_shop.default_expiry_hours,
+    'pay_cod', v_shop.pay_cod,
+    'pay_advance', v_shop.pay_advance,
+    'advance_percent', v_shop.advance_percent,
     'is_demo', v_shop.is_demo,
     'created_at', v_shop.created_at
   );
@@ -805,6 +888,7 @@ begin
           'area', o.area,
           'total', o.total,
           'payment_method', o.payment_method,
+          'advance_due', o.advance_due,
           'has_screenshot', o.payment_screenshot is not null,
           'expires_at', o.expires_at,
           'confirmed_at', o.confirmed_at,
@@ -1038,11 +1122,11 @@ begin
       and o.confirmed_at >= v_day_start
       and o.confirmed_at < v_next_day;
 
-  select coalesce(sum(o.total), 0)
+  select coalesce(sum(o.total - o.advance_due), 0)
     into v_pending_cod
     from public.orders as o
     where o.shop_id = v_shop_id
-      and o.payment_method = 'cod'
+      and o.payment_method in ('cod', 'advance')
       and o.status in ('confirmed', 'dispatched', 'unreachable');
 
   return jsonb_build_object(
@@ -1177,6 +1261,8 @@ as $$
 declare
   v_order public.orders%rowtype;
   v_phone text;
+  v_shop public.shops%rowtype;
+  v_advance_due integer := 0;
 begin
   if customer_confirm_order.order_id is null
     or customer_confirm_order.name is null or char_length(btrim(customer_confirm_order.name)) not between 1 and 100
@@ -1225,6 +1311,18 @@ begin
     raise exception using message = 'invalid_transition';
   end if;
 
+  select s.* into v_shop from public.shops as s where s.id = v_order.shop_id;
+
+  if (customer_confirm_order.payment_method = 'cod' and not v_shop.pay_cod)
+    or (customer_confirm_order.payment_method = 'advance' and not v_shop.pay_advance)
+  then
+    raise exception using message = 'validation_failed';
+  end if;
+
+  if customer_confirm_order.payment_method = 'advance' then
+    v_advance_due := least(v_order.total, ceil(v_order.total * v_shop.advance_percent / 100.0)::integer);
+  end if;
+
   update public.orders as o
     set customer_name = btrim(customer_confirm_order.name),
         customer_phone = v_phone,
@@ -1235,6 +1333,7 @@ begin
         lat = customer_confirm_order.lat,
         lng = customer_confirm_order.lng,
         payment_method = customer_confirm_order.payment_method,
+        advance_due = v_advance_due,
         payment_screenshot = customer_confirm_order.screenshot,
         consented = true,
         lang = customer_confirm_order.lang
@@ -1351,7 +1450,7 @@ begin
     'lat', v_order.lat,
     'lng', v_order.lng,
     'payment_method', v_order.payment_method,
-    'cod_amount', case when v_order.payment_method = 'cod' then v_order.total else 0 end,
+    'cod_amount', case when v_order.payment_method in ('cod', 'advance') then v_order.total - v_order.advance_due else 0 end,
     'shop_name', v_shop_name
   );
 end;
@@ -1525,7 +1624,10 @@ begin
     payment,
     language,
     default_expiry_hours,
-    is_demo
+    is_demo,
+    pay_cod,
+    pay_advance,
+    advance_percent
   )
   values (
     'Zara''s Closet',
@@ -1534,7 +1636,10 @@ begin
     '{}'::jsonb,
     'en',
     48,
-    true
+    true,
+    true,
+    true,
+    50
   )
   returning id into v_shop_id;
 
@@ -1559,6 +1664,7 @@ begin
       area,
       address,
       payment_method,
+      advance_due,
       subtotal,
       delivery_fee,
       discount,
@@ -1577,6 +1683,8 @@ begin
       v_sample.value ->> 'area',
       v_sample.value ->> 'address',
       v_sample.value ->> 'payment_method',
+      case when v_sample.value ->> 'payment_method' = 'advance'
+        then ceil((v_sample.value ->> 'total')::integer / 2.0)::integer else 0 end,
       (v_sample.value ->> 'subtotal')::integer,
       (v_sample.value ->> 'delivery_fee')::integer,
       (v_sample.value ->> 'discount')::integer,
@@ -1642,7 +1750,7 @@ $$;
 
 revoke execute on all functions in schema public from public, anon, authenticated;
 
-grant execute on function public.create_shop(text, text, text, text, jsonb, text, integer)
+grant execute on function public.create_shop(text, text, text, text, jsonb, text, integer, boolean, boolean, integer)
   to anon, authenticated;
 grant execute on function public.seller_get_shop(text)
   to anon, authenticated;

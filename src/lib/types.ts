@@ -42,6 +42,9 @@ export interface Shop {
   payment: PaymentDetails
   language: Lang
   default_expiry_hours: number
+  pay_cod: boolean
+  pay_advance: boolean
+  advance_percent: number
   is_demo: boolean
   created_at: string
 }
@@ -85,6 +88,8 @@ export interface OrderRecord {
   lat: number | null
   lng: number | null
   payment_method: PaymentMethod | null
+  /** Amount the customer pays before delivery; 0 for cash on delivery. */
+  advance_due: number
   payment_screenshot: string | null
   consented: boolean
   subtotal: number
@@ -118,6 +123,9 @@ export interface PublicShop {
   whatsapp: string
   payment: PaymentDetails
   language: Lang
+  pay_cod: boolean
+  pay_advance: boolean
+  advance_percent: number
 }
 
 export interface PublicOrder {
@@ -140,6 +148,7 @@ export interface PublicOrder {
   lat: number | null
   lng: number | null
   payment_method: PaymentMethod | null
+  advance_due: number
   consented: boolean
   has_screenshot: boolean
   events: OrderEvent[]
@@ -170,6 +179,10 @@ export interface CreateShopArgs {
   payment: PaymentDetails
   language: Lang
   expiry_hours: number
+  pay_cod?: boolean
+  pay_advance?: boolean
+  /** Whole percent from 10 to 100. */
+  advance_percent?: number
 }
 
 export interface SellerSecretArgs {
@@ -177,7 +190,7 @@ export interface SellerSecretArgs {
 }
 
 export interface SellerUpdateShopArgs extends SellerSecretArgs {
-  patch: Partial<Omit<Pick<Shop, 'name' | 'color' | 'logo' | 'whatsapp' | 'payment' | 'language' | 'default_expiry_hours'>, 'payment'>> & {
+  patch: Partial<Omit<Pick<Shop, 'name' | 'color' | 'logo' | 'whatsapp' | 'payment' | 'language' | 'default_expiry_hours' | 'pay_cod' | 'pay_advance' | 'advance_percent'>, 'payment'>> & {
     payment?: PaymentDetails | null
   }
 }
